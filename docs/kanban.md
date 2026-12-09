@@ -8,7 +8,29 @@ Este arquivo é o roteiro operacional completo do projeto. Cada cartão foi queb
 
 | ID | Prioridade | Cartão | Próxima verificação |
 | :--- | :--- | :--- | :--- |
-| — | — | Nenhum cartão pendente no ciclo atual | Fundação, API hardened, Acervo 5.000 palavras / 30k atividades, Painel Admin Web e Mobile validados |
+| — | — | Nenhum cartão pendente no ciclo atual | Ciclo 12 (`C12-01` a `C12-07`) entregue e validado |
+
+---
+
+## Ciclo 12 — Aprendizado Passivo, Widget SQLite, Coleções, Duelo & Sync Rico (Concluído)
+
+| ID | Prioridade | Cartão | Resultado esperado / Critério de verificação |
+| :--- | :--- | :--- | :--- |
+| `C12-01` | P0 | **Micro-Quiz na Notificação (Parônimos & Lacunas)** | Alternância com Palavra do Dia, botões `Responder A` / `Responder B` e feedback SRS |
+| `C12-02` | P0 | **Múltiplos Lembretes (1x/2x) & Horário Adaptativo** | `reminderFrequency`, `secondaryReminderHour`, `computeAdaptiveReminderHour` e UI no Perfil |
+| `C12-03` | P0 | **Widget com SQLite Completo, Favoritar (`★`) & Reconciliação** | `VocabulandoGlanceWidget` com `★`, cache SQLite e consumo de ações pendentes no app |
+| `C12-04` | P1 | **Captura Externa (`PROCESS_TEXT` / `SEND` / Deep Link)** | Intent-filters Android + handler `vocabulando://lookup` abrindo Dicionário/Importador |
+| `C12-05` | P1 | **Coleções Personalizadas & Simulado por Pasta** | `CollectionsModal` com CRUD de pastas e simulado focado nas palavras da coleção |
+| `C12-06` | P1 | **Modo Desafio em Dupla (Código/Link Compartilhável)** | `encodeDuelChallenge`/`decodeDuelChallenge` em `@vocabulando/domain` + `DuelChallengeModal` |
+| `C12-07` | P0 | **Sync Bidirecional Rico (`GET/POST /api/me/sync`)** | Convergência de `studiedIds`, `habit`, `preferredReminderHour` e `collections` na API e Mobile |
+
+---
+
+## Ciclo 11 — Notificações Educativas & Aprendizado Passivo (Concluído)
+
+| ID | Prioridade | Cartão | Resultado esperado / Critério de verificação |
+| :--- | :--- | :--- | :--- |
+| `C11-01` | P0 | **Notificações Diárias com Palavras de Aprendizado (14 dias)** | Fila de 14 dias com palavra diferente/dia (IPA + definição + exemplo), ações `Já sei ✓` / `Salvar ★`, seletor de horário no Perfil e testes unitários |
 
 ---
 

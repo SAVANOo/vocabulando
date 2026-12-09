@@ -49,8 +49,12 @@ if (-not $apksignerCmd) {
   if ($foundSigner) { $apksignerCmd = $foundSigner.FullName }
 }
 if ($apksignerCmd) {
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = "Continue"
   $verifyOut = & $apksignerCmd verify --verbose --print-certs $versionedApk 2>&1 | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "Falha na verificacao criptografica (apksigner): $verifyOut" }
+  $signerExit = $LASTEXITCODE
+  $ErrorActionPreference = $prevEap
+  if ($signerExit -ne 0) { throw "Falha na verificacao criptografica (apksigner): $verifyOut" }
   if ($verifyOut -match 'Signer #1 certificate SHA-256 digest:\s*([a-fA-F0-9]{64})') {
     $signerSha256 = $Matches[1].ToLower()
   }

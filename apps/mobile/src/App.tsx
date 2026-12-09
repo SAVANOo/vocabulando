@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import * as Notifications from "expo-notifications";
 import {
   Animated,
   Easing,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -25,8 +27,10 @@ import {
 } from "@vocabulando/domain";
 import { AppIcon, BrandLogoIcon } from "./components/AppIcon";
 import { CelebrationPopup } from "./components/CelebrationPopup";
+import { CollectionsModal } from "./components/CollectionsModal";
 import { CommuteAudioModal } from "./components/CommuteAudioModal";
 import { DictionaryLookupModal } from "./components/DictionaryLookupModal";
+import { DuelChallengeModal } from "./components/DuelChallengeModal";
 import { LearningPath, type PathNodeAction } from "./components/LearningPath";
 import { LessonSessionRunner } from "./components/LessonSessionRunner";
 import { ExLibrisShelfModal } from "./components/ExLibrisShelfModal";
@@ -39,6 +43,7 @@ import { StudyFlipCard } from "./components/StudyFlipCard";
 import { TutorialOverlay } from "./components/TutorialOverlay";
 import { MOBILE_LEXICON } from "./data/mobileLexicon";
 import {
+  computeAdaptiveReminderHour,
   countPendingEvents,
   downloadThemePack,
   enqueueOfflineEvent,
@@ -50,15 +55,24 @@ import {
   getLocalWordsByIds,
   loadLocalState,
   pullRemoteProgress,
+  pushRemoteSync,
   queryLocalLexicon,
   saveLocalState,
   trackAnalyticsEvent,
   type PersistedMobileState,
 } from "./storage/localDb";
 import { PALETTES, type ThemeMode } from "./theme/palettes";
-import { scheduleDailyWordReminder } from "./utils/notifications";
+import {
+  NOTIFICATION_ACTION_MARK_KNOWN,
+  NOTIFICATION_ACTION_QUIZ_A,
+  NOTIFICATION_ACTION_QUIZ_B,
+  NOTIFICATION_ACTION_SAVE_WORD,
+  scheduleDailyWordReminder,
+  sendQuizFeedbackNotification,
+  sendTestWordNotification,
+} from "./utils/notifications";
 import { playUiSound } from "./utils/soundEffects";
-import { syncNativeWidgetCache } from "./utils/widgetSync";
+import { consumeNativeWidgetActions, syncNativeWidgetCache } from "./utils/widgetSync";
 
 type MainTab = "home" | "practice" | "progress";
 
@@ -88,6 +102,8 @@ const ALL_THEMES: Array<{ id: string; label: string }> = [
 ];
 
 const DAILY_GOALS = [2, 3, 5] as const;
+const REMINDER_HOURS = [8, 9, 12, 18, 20] as const;
+const SECONDARY_REMINDER_HOURS = [18, 19, 20, 21] as const;
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 const CELEBRATION_MESSAGES = [
@@ -158,6 +174,12 @@ function MobileAppContent() {
   const [commuteOpen, setCommuteOpen] = useState(false);
   const [shelfOpen, setShelfOpen] = useState(false);
   const [importerOpen, setImporterOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
+  const [duelOpen, setDuelOpen] = useState(false);
+  const [duelInitialCode, setDuelInitialCode] = useState<string | null>(null);
+  const [customLessonWords, setCustomLessonWords] = useState<typeof MOBILE_LEXICON | null>(null);
+  const [sharedQuery, setSharedQuery] = useState<string>("");
+  const [sharedExcerpt, setSharedExcerpt] = useState<string>("");
   const [tooltipText, setTooltipText] = useState<string | null>(null);
   const [tab, setTab] = useState<MainTab>("home");
   const [tabBarWidth, setTabBarWidth] = useState(360);
@@ -180,6 +202,7 @@ function MobileAppContent() {
   });
   const [pendingSyncCount, setPendingSyncCount] = useState(() => countPendingEvents());
   const [syncMessage, setSyncMessage] = useState<string | null>(null);
+  const [notifMessage, setNotifMessage] = useState<string | null>(null);
   const [catalogCounts] = useState(() => {
     ensureMobileLexiconSeeded();
     return getLocalCatalogCounts();
@@ -202,17 +225,83 @@ function MobileAppContent() {
   }, [state]);
 
   useEffect(() => {
-    void syncNativeWidgetCache(MOBILE_LEXICON, effectiveThemeMode);
-  }, [effectiveThemeMode]);
+    const dbWords = queryLocalLexicon({ tracks: state.prefs.tracks, limit: 30 });
+    const widgetWords = dbWords.length > 0 ? dbWords : MOBILE_LEXICON;
+    void syncNativeWidgetCache(widgetWords, effectiveThemeMode);
+  }, [effectiveThemeMode, state.prefs.tracks, catalogVersion]);
+
+  function handleIncomingTextOrUrl(rawUrlOrText: string) {
+    const trimmed = rawUrlOrText.trim();
+    if (!trimmed) return;
+    if (trimmed.startsWith("vocabulando://duel")) {
+      setDuelInitialCode(trimmed);
+      setDuelOpen(true);
+      return;
+    }
+    if (trimmed.startsWith("vocabulando://lookup")) {
+      const m = trimmed.match(/[?&]text=([^&]+)/);
+      const decoded = m?.[1] ? decodeURIComponent(m[1]) : "";
+      if (decoded.trim()) {
+        if (decoded.trim().includes(" ")) {
+          setSharedExcerpt(decoded.trim());
+          setImporterOpen(true);
+        } else {
+          setSharedQuery(decoded.trim());
+          setShowLookup(true);
+        }
+      }
+      return;
+    }
+    if (trimmed.includes(" ")) {
+      setSharedExcerpt(trimmed);
+      setImporterOpen(true);
+    } else {
+      setSharedQuery(trimmed);
+      setShowLookup(true);
+    }
+  }
 
   useEffect(() => {
     trackAnalyticsEvent("app_open");
     void (async () => {
+      const widgetActions = await consumeNativeWidgetActions();
+      if (
+        widgetActions.studiedIds.length > 0 ||
+        widgetActions.savedIds.length > 0
+      ) {
+        const currentIso = new Date().toISOString();
+        setState((prev) => ({
+          ...prev,
+          studiedIds: Array.from(new Set([...prev.studiedIds, ...widgetActions.studiedIds])),
+          savedIds: Array.from(new Set([...prev.savedIds, ...widgetActions.savedIds])),
+          srsCards: widgetActions.studiedIds.reduce(
+            (acc, wid) => ({
+              ...acc,
+              [wid]: acc[wid] ?? createInitialSrsState(wid, currentIso),
+            }),
+            { ...prev.srsCards },
+          ),
+        }));
+      }
+      if (widgetActions.sharedText) {
+        handleIncomingTextOrUrl(widgetActions.sharedText);
+      }
+
+      const initialUrl = await Linking.getInitialURL();
+      if (initialUrl) {
+        handleIncomingTextOrUrl(initialUrl);
+      }
+
       const synced = await flushOfflineEvents(getDefaultApiUrl());
       if (synced > 0) {
         setPendingSyncCount(countPendingEvents());
       }
     })();
+
+    const urlSub = Linking.addEventListener("url", (event) => {
+      if (event.url) handleIncomingTextOrUrl(event.url);
+    });
+    return () => urlSub.remove();
   }, []);
 
   function switchTab(nextTab: MainTab) {
@@ -272,6 +361,101 @@ function MobileAppContent() {
       .map((c) => c.wordId);
   }, [state.srsCards, nowIso]);
   const dueReviewsCount = dueReviewIds.length;
+
+  const effectiveReminderHour = state.adaptiveReminderEnabled
+    ? computeAdaptiveReminderHour(state.preferredReminderHour || 9)
+    : state.preferredReminderHour || 9;
+
+  useEffect(() => {
+    if (!state.seenOnboarding) return;
+    const candidates = queryLocalLexicon({ limit: 80 });
+    void scheduleDailyWordReminder({
+      hour: effectiveReminderHour,
+      secondaryHour: state.secondaryReminderHour || 19,
+      frequency: state.reminderFrequency || 1,
+      candidates,
+      studiedIds: state.studiedIds,
+      dueWordIds: dueReviewIds,
+      tracks: state.prefs.tracks,
+      requestPermission: false,
+    });
+  }, [
+    state.seenOnboarding,
+    effectiveReminderHour,
+    state.secondaryReminderHour,
+    state.reminderFrequency,
+    state.prefs.tracks,
+    catalogVersion,
+    state.studiedIds,
+    dueReviewIds,
+  ]);
+
+  useEffect(() => {
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const data = response.notification.request.content.data as
+        | {
+            wordId?: string;
+            word?: string;
+            correctOption?: "a" | "b";
+            explanation?: string;
+          }
+        | undefined;
+      const wordId = typeof data?.wordId === "string" ? data.wordId : undefined;
+      if (!wordId) return;
+
+      if (
+        response.actionIdentifier === NOTIFICATION_ACTION_QUIZ_A ||
+        response.actionIdentifier === NOTIFICATION_ACTION_QUIZ_B
+      ) {
+        const chosen = response.actionIdentifier === NOTIFICATION_ACTION_QUIZ_A ? "a" : "b";
+        const correct = chosen === data?.correctOption;
+        handlePracticeScore(wordId, correct);
+        void sendQuizFeedbackNotification(
+          correct,
+          data?.word ?? wordId,
+          data?.explanation ?? "Continue praticando diariamente!",
+        );
+        trackAnalyticsEvent("notification_quiz_answered", 0, { wordId, correct });
+        return;
+      }
+
+      if (response.actionIdentifier === NOTIFICATION_ACTION_MARK_KNOWN) {
+        const currentIso = new Date().toISOString();
+        setState((prev) => {
+          const already = prev.studiedIds.includes(wordId);
+          const existing = prev.srsCards[wordId] ?? createInitialSrsState(wordId, currentIso);
+          const nextSrs = scheduleSrsReview(existing, 3, currentIso);
+          const nextHabit = applyHabitAction(prev.habit, "WORD_VIEWED", currentIso, dailyGoal);
+          return {
+            ...prev,
+            habit: nextHabit,
+            studiedIds: already ? prev.studiedIds : [...prev.studiedIds, wordId],
+            weeklyXp: addWeeklyXp(prev.weeklyXp, 5, currentIso),
+            srsCards: { ...prev.srsCards, [wordId]: nextSrs },
+          };
+        });
+        recordOffline("WORD_VIEWED", wordId, { source: "notification_action" });
+        trackAnalyticsEvent("notification_action_known", 0, { wordId });
+        return;
+      }
+
+      if (response.actionIdentifier === NOTIFICATION_ACTION_SAVE_WORD) {
+        setState((prev) => ({
+          ...prev,
+          savedIds: prev.savedIds.includes(wordId) ? prev.savedIds : [...prev.savedIds, wordId],
+        }));
+        trackAnalyticsEvent("notification_action_save", 0, { wordId });
+        return;
+      }
+
+      const idx = activeFeed.findIndex((w) => w.id === wordId);
+      setTab("home");
+      if (idx >= 0) setCardIndex(idx);
+      trackAnalyticsEvent("notification_open", 0, { wordId });
+    });
+
+    return () => sub.remove();
+  }, [activeFeed, dailyGoal]);
 
   const analyticsSummary =
     tab === "progress" ? getLocalAnalyticsSummary() : { totalEvents: 0, avgDwellMs: 0 };
@@ -404,15 +588,33 @@ function MobileAppContent() {
 
   async function manualSync() {
     const synced = await flushOfflineEvents(getDefaultApiUrl());
+    await pushRemoteSync(getDefaultApiUrl(), {
+      habit: state.habit,
+      preferredReminderHour: state.preferredReminderHour,
+      collections: state.collections,
+    });
     const remote = await pullRemoteProgress(getDefaultApiUrl());
     if (remote) {
       setState((prev) => ({
         ...prev,
+        preferredReminderHour: remote.preferredReminderHour ?? prev.preferredReminderHour,
         habit: {
           ...prev.habit,
-          totalXp: Math.max(prev.habit.totalXp, remote.totalXp ?? 0),
+          totalXp: Math.max(prev.habit.totalXp, remote.totalXp ?? 0, remote.habit?.totalXp ?? 0),
+          currentStreak: Math.max(prev.habit.currentStreak, remote.habit?.currentStreak ?? 0),
+          freezeShields: Math.max(prev.habit.freezeShields, remote.habit?.freezeShields ?? 0),
         },
         savedIds: Array.from(new Set([...prev.savedIds, ...(remote.savedIds ?? [])])),
+        studiedIds: Array.from(new Set([...prev.studiedIds, ...(remote.studiedIds ?? [])])),
+        collections:
+          remote.collections && remote.collections.length > 0
+            ? [
+                ...prev.collections,
+                ...remote.collections.filter(
+                  (rc) => !prev.collections.some((lc) => lc.id === rc.id),
+                ),
+              ]
+            : prev.collections,
         srsCards: { ...(remote.srsCards ?? {}), ...prev.srsCards },
       }));
     }
@@ -443,7 +645,14 @@ function MobileAppContent() {
           soundEnabled={state.soundEnabled}
           initialPrefs={state.prefs}
           onFinish={(nextPrefs: UserPreferences) => {
-            void scheduleDailyWordReminder(9);
+            void scheduleDailyWordReminder({
+              hour: state.preferredReminderHour || 9,
+              candidates: queryLocalLexicon({ limit: 80 }),
+              studiedIds: state.studiedIds,
+              dueWordIds: dueReviewIds,
+              tracks: nextPrefs.tracks,
+              requestPermission: true,
+            });
             const shouldShowTut = !state.seenTutorial;
             setState((prev) => ({
               ...prev,
@@ -514,7 +723,11 @@ function MobileAppContent() {
         visible={showLookup}
         palette={palette}
         apiBaseUrl={getDefaultApiUrl()}
-        onClose={() => setShowLookup(false)}
+        initialQuery={sharedQuery}
+        onClose={() => {
+          setShowLookup(false);
+          setSharedQuery("");
+        }}
       />
       <CommuteAudioModal
         visible={commuteOpen}
@@ -534,8 +747,90 @@ function MobileAppContent() {
         visible={importerOpen}
         palette={palette}
         savedIds={state.savedIds}
+        initialExcerpt={sharedExcerpt}
         onSaveWord={toggleSave}
-        onClose={() => setImporterOpen(false)}
+        onClose={() => {
+          setImporterOpen(false);
+          setSharedExcerpt("");
+        }}
+      />
+      <CollectionsModal
+        visible={collectionsOpen}
+        palette={palette}
+        collections={state.collections}
+        savedWords={getLocalWordsByIds(state.savedIds)}
+        currentWord={currentWord}
+        resolveWordsByIds={(ids) => getLocalWordsByIds(ids)}
+        onCreateCollection={(name) => {
+          const newCol = {
+            id: `custom-${Date.now()}`,
+            name,
+            wordIds: [],
+            createdAt: new Date().toISOString(),
+          };
+          setState((prev) => ({ ...prev, collections: [newCol, ...prev.collections] }));
+        }}
+        onDeleteCollection={(id) => {
+          setState((prev) => ({
+            ...prev,
+            collections: prev.collections.filter((c) => c.id !== id),
+          }));
+        }}
+        onToggleWordInCollection={(collectionId, wordId) => {
+          setState((prev) => ({
+            ...prev,
+            collections: prev.collections.map((c) => {
+              if (c.id !== collectionId) return c;
+              const exists = c.wordIds.includes(wordId);
+              return {
+                ...c,
+                wordIds: exists
+                  ? c.wordIds.filter((x) => x !== wordId)
+                  : [...c.wordIds, wordId],
+              };
+            }),
+          }));
+        }}
+        onStartQuiz={(collectionName, words) => {
+          setCollectionsOpen(false);
+          setTab("practice");
+          setCustomLessonWords(words);
+          setActiveLessonNode({
+            id: `col-${Date.now()}`,
+            unitIndex: 0,
+            icon: "book",
+            title: collectionName,
+            subtitle: `Simulado da pasta (${words.length} palavras)`,
+            kind: "quiz",
+            seedOffset: 0,
+            completed: false,
+          });
+        }}
+        onClose={() => setCollectionsOpen(false)}
+      />
+      <DuelChallengeModal
+        visible={duelOpen}
+        palette={palette}
+        userName={state.prefs.userName || "Estudante"}
+        poolWords={activeFeed.length >= 5 ? activeFeed : MOBILE_LEXICON}
+        initialCode={duelInitialCode}
+        resolveWordsByIds={(ids) => getLocalWordsByIds(ids)}
+        onFinishDuel={(correctCount, totalCount) => {
+          const xp = correctCount * 15;
+          const currentIso = new Date().toISOString();
+          setState((prev) => ({
+            ...prev,
+            habit: { ...prev.habit, totalXp: prev.habit.totalXp + xp },
+            quizTotal: prev.quizTotal + totalCount,
+            quizCorrect: prev.quizCorrect + correctCount,
+            weeklyXp: addWeeklyXp(prev.weeklyXp, xp, currentIso),
+          }));
+          trackAnalyticsEvent("duel_completed", 0, { correctCount, totalCount });
+        }}
+        onClose={() => {
+          setDuelOpen(false);
+          setDuelInitialCode(null);
+        }}
       />
 
       {/* Profile Modal */}
@@ -687,6 +982,146 @@ function MobileAppContent() {
                     Sons de interação: {state.soundEnabled ? "Ligados" : "Desligados"}
                   </Text>
                 </Pressable>
+                <View style={{ gap: 8, paddingTop: 4 }}>
+                  <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "600" }}>
+                    Horário da Palavra do Dia na notificação
+                  </Text>
+                  <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                    {REMINDER_HOURS.map((h) => {
+                      const active = (state.preferredReminderHour || 9) === h;
+                      return (
+                        <Pressable
+                          key={h}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: active ? palette.accentSoft : palette.surfaceAlt,
+                              borderColor: active ? palette.accent : palette.border,
+                            },
+                          ]}
+                          onPress={() => {
+                            setState((prev) => ({ ...prev, preferredReminderHour: h }));
+                            void scheduleDailyWordReminder({
+                              hour: h,
+                              candidates: queryLocalLexicon({ limit: 80 }),
+                              studiedIds: state.studiedIds,
+                              dueWordIds: dueReviewIds,
+                              tracks: state.prefs.tracks,
+                              requestPermission: true,
+                            }).then((count) => {
+                              setNotifMessage(
+                                count > 0
+                                  ? `${count} dias de palavras agendados para as ${String(h).padStart(2, "0")}h.`
+                                  : "Permissão de notificação não concedida no aparelho.",
+                              );
+                            });
+                          }}
+                        >
+                          <Text style={{ color: active ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
+                            {String(h).padStart(2, "0")}h
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Pressable
+                    style={[styles.quizOpt, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                    onPress={() => {
+                      void sendTestWordNotification(currentWord, "word", activeFeed).then((ok) => {
+                        setNotifMessage(
+                          ok
+                            ? `Notificação educativa com "${currentWord.word}" enviada (2s).`
+                            : "Permissão de notificação não concedida no aparelho.",
+                        );
+                      });
+                    }}
+                  >
+                    <Text style={{ color: palette.text, fontWeight: "600" }}>
+                      Testar notificação educativa agora
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={[styles.quizOpt, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                    onPress={() => {
+                      void sendTestWordNotification(currentWord, "quiz", activeFeed).then((ok) => {
+                        setNotifMessage(
+                          ok
+                            ? `Micro-quiz com "${currentWord.word}" enviado (2s).`
+                            : "Permissão de notificação não concedida no aparelho.",
+                        );
+                      });
+                    }}
+                  >
+                    <Text style={{ color: palette.text, fontWeight: "600" }}>
+                      Testar micro-quiz na notificação agora
+                    </Text>
+                  </Pressable>
+                  <View style={{ flexDirection: "row", gap: 8 }}>
+                    {([1, 2] as const).map((freq) => {
+                      const active = (state.reminderFrequency || 1) === freq;
+                      return (
+                        <Pressable
+                          key={freq}
+                          style={[
+                            styles.chip,
+                            {
+                              backgroundColor: active ? palette.accentSoft : palette.surfaceAlt,
+                              borderColor: active ? palette.accent : palette.border,
+                            },
+                          ]}
+                          onPress={() =>
+                            setState((prev) => ({ ...prev, reminderFrequency: freq }))
+                          }
+                        >
+                          <Text style={{ color: active ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
+                            {freq === 1 ? "1x ao dia" : "2x ao dia (Manhã + Noite)"}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  {(state.reminderFrequency || 1) === 2 && (
+                    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                      {SECONDARY_REMINDER_HOURS.map((sh) => {
+                        const active = (state.secondaryReminderHour || 19) === sh;
+                        return (
+                          <Pressable
+                            key={sh}
+                            style={[
+                              styles.chip,
+                              {
+                                backgroundColor: active ? palette.accentSoft : palette.surfaceAlt,
+                                borderColor: active ? palette.accent : palette.border,
+                              },
+                            ]}
+                            onPress={() =>
+                              setState((prev) => ({ ...prev, secondaryReminderHour: sh }))
+                            }
+                          >
+                            <Text style={{ color: active ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
+                              2º lembrete: {String(sh).padStart(2, "0")}h
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
+                  <Pressable
+                    style={[styles.quizOpt, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                    onPress={() =>
+                      setState((prev) => ({
+                        ...prev,
+                        adaptiveReminderEnabled: !prev.adaptiveReminderEnabled,
+                      }))
+                    }
+                  >
+                    <Text style={{ color: palette.text, fontWeight: "600" }}>
+                      Horário adaptativo (pelo seu uso real):{" "}
+                      {state.adaptiveReminderEnabled ? `Ligado (${String(effectiveReminderHour).padStart(2, "0")}h)` : "Desligado"}
+                    </Text>
+                  </Pressable>
+                  {notifMessage && <Text style={{ color: palette.accent, fontSize: 12 }}>{notifMessage}</Text>}
+                </View>
                 <Pressable
                   style={[styles.quizOpt, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
                   onPress={() => void manualSync()}
@@ -859,6 +1294,26 @@ function MobileAppContent() {
                         Importar
                       </Text>
                     </View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Coleções personalizadas"
+                    style={[styles.dictBarBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                    onPress={() => setCollectionsOpen(true)}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>
+                      Coleções ({state.collections.length})
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Desafio em dupla"
+                    style={[styles.dictBarBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+                    onPress={() => setDuelOpen(true)}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>
+                      Duelo 5x
+                    </Text>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -1089,7 +1544,7 @@ function MobileAppContent() {
                   nodeId={activeLessonNode.id}
                   kind={activeLessonNode.kind}
                   seedOffset={activeLessonNode.seedOffset}
-                  words={activeFeed}
+                  words={customLessonWords ?? activeFeed}
                   palette={palette}
                   soundEnabled={state.soundEnabled}
                   onRecordAnswer={(wordId, hit) => handlePracticeScore(wordId, hit, true)}
@@ -1108,9 +1563,13 @@ function MobileAppContent() {
                       weeklyXp: addWeeklyXp(prev.weeklyXp, xpEarned, currentIso),
                     }));
                     trackAnalyticsEvent("lesson_completed", 0, { nodeId, xpEarned });
+                    setCustomLessonWords(null);
                     setActiveLessonNode(null);
                   }}
-                  onExit={() => setActiveLessonNode(null)}
+                  onExit={() => {
+                    setCustomLessonWords(null);
+                    setActiveLessonNode(null);
+                  }}
                 />
               )}
             </Animated.View>

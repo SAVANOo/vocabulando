@@ -5,11 +5,21 @@ import type { UserPreferences } from "../components/OnboardingFlow";
 import { MOBILE_LEXICON, type MobileWordEntry } from "../data/mobileLexicon";
 import type { ThemeMode } from "../theme/palettes";
 
+export interface WordCollection {
+  id: string;
+  name: string;
+  wordIds: string[];
+  createdAt: string;
+}
+
 export interface PersistedMobileState {
   prefs: UserPreferences;
   themeMode: ThemeMode;
   autoNightMode: boolean;
   preferredReminderHour: number;
+  secondaryReminderHour: number;
+  reminderFrequency: 1 | 2;
+  adaptiveReminderEnabled: boolean;
   soundEnabled: boolean;
   seenOnboarding: boolean;
   seenTutorial: boolean;
@@ -17,6 +27,7 @@ export interface PersistedMobileState {
   savedIds: string[];
   studiedIds: string[];
   completedNodeIds: string[];
+  collections: WordCollection[];
   srsCards: Record<string, SrsCardState>;
   quizTotal: number;
   quizCorrect: number;
@@ -34,6 +45,9 @@ const DEFAULT_STATE: PersistedMobileState = {
   themeMode: "day",
   autoNightMode: false,
   preferredReminderHour: 9,
+  secondaryReminderHour: 19,
+  reminderFrequency: 1,
+  adaptiveReminderEnabled: false,
   soundEnabled: true,
   seenOnboarding: false,
   seenTutorial: false,
@@ -41,6 +55,20 @@ const DEFAULT_STATE: PersistedMobileState = {
   savedIds: [],
   studiedIds: [],
   completedNodeIds: [],
+  collections: [
+    {
+      id: "col-redacao",
+      name: "Redação & Argumentação",
+      wordIds: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+    {
+      id: "col-reunioes",
+      name: "Reuniões & E-mails",
+      wordIds: [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    },
+  ],
   srsCards: {},
   quizTotal: 0,
   quizCorrect: 0,
@@ -228,6 +256,10 @@ export async function flushOfflineEvents(apiBaseUrl: string): Promise<number> {
 export async function pullRemoteProgress(apiBaseUrl: string): Promise<{
   totalXp?: number;
   savedIds?: string[];
+  studiedIds?: string[];
+  habit?: Partial<HabitState>;
+  preferredReminderHour?: number;
+  collections?: WordCollection[];
   srsCards?: Record<string, SrsCardState>;
 } | null> {
   const db = getDb();
@@ -246,10 +278,75 @@ export async function pullRemoteProgress(apiBaseUrl: string): Promise<{
     return (await res.json()) as {
       totalXp?: number;
       savedIds?: string[];
+      studiedIds?: string[];
+      habit?: Partial<HabitState>;
+      preferredReminderHour?: number;
+      collections?: WordCollection[];
       srsCards?: Record<string, SrsCardState>;
     };
   } catch {
     return null;
+  }
+}
+
+export async function pushRemoteSync(
+  apiBaseUrl: string,
+  payload: {
+    habit: HabitState;
+    preferredReminderHour: number;
+    collections: WordCollection[];
+  },
+): Promise<boolean> {
+  const db = getDb();
+  if (!db) return false;
+  try {
+    const tokenRow = db.getFirstSync<{ value_json: string }>(
+      "SELECT value_json FROM kv_state WHERE key = ?",
+      ["api_jwt"],
+    );
+    const token = tokenRow ? (JSON.parse(tokenRow.value_json) as string) : null;
+    if (!token) return false;
+    const res = await fetch(`${apiBaseUrl}/api/me/sync`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export function computeAdaptiveReminderHour(fallbackHour = 9): number {
+  const db = getDb();
+  if (!db) return fallbackHour;
+  try {
+    const rows = db.getAllSync<{ occurred_at: string }>(
+      "SELECT occurred_at FROM analytics_events WHERE event_name = 'app_open' ORDER BY id DESC LIMIT 100",
+    );
+    if (rows.length < 5) return fallbackHour;
+    const counts = new Map<number, number>();
+    for (const r of rows) {
+      const h = new Date(r.occurred_at).getHours();
+      if (!Number.isNaN(h)) {
+        const clamped = Math.max(7, Math.min(22, h));
+        counts.set(clamped, (counts.get(clamped) ?? 0) + 1);
+      }
+    }
+    let bestHour = fallbackHour;
+    let bestCount = 0;
+    for (const [h, c] of counts.entries()) {
+      if (c > bestCount) {
+        bestCount = c;
+        bestHour = h;
+      }
+    }
+    return bestHour;
+  } catch {
+    return fallbackHour;
   }
 }
 

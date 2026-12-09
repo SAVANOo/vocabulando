@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MOBILE_LEXICON, type MobileWordEntry } from "../data/mobileLexicon";
 import { queryLocalLexicon } from "../storage/localDb";
@@ -8,6 +8,7 @@ interface Props {
   visible: boolean;
   palette: VocabPalette;
   savedIds: string[];
+  initialExcerpt?: string;
   onSaveWord: (wordId: string) => void;
   onClose: () => void;
 }
@@ -16,12 +17,19 @@ export function ReadingImporterModal({
   visible,
   palette,
   savedIds,
+  initialExcerpt,
   onSaveWord,
   onClose,
 }: Props) {
-  const [excerpt, setExcerpt] = useState("");
+  const [excerpt, setExcerpt] = useState(initialExcerpt ?? "");
   const [matches, setMatches] = useState<MobileWordEntry[]>([]);
   const [scanned, setScanned] = useState(false);
+
+  useEffect(() => {
+    if (visible && initialExcerpt) {
+      setExcerpt(initialExcerpt);
+    }
+  }, [visible, initialExcerpt]);
 
   function analyzeExcerpt() {
     const tokens = Array.from(
