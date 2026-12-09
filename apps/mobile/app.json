@@ -2,7 +2,7 @@
   "expo": {
     "name": "Vocabulando",
     "slug": "vocabulando",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "icon": "./assets/logo.png",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
@@ -17,7 +17,7 @@
     },
     "android": {
       "package": "app.vocabulando",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#0b0c10"
       }

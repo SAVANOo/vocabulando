@@ -55,3 +55,28 @@ Espaço vivo para registrar hipóteses de produto, melhorias de retenção, refa
   - **Física contínua no gesto de swipe** (acompanhar o dedo em 60–120 FPS antes de soltar o card).
   - **Marcos de ofensiva (7/30/100 dias)** com chuva de confetes no `StreakModal`.
   - **Expansão animada da Rede Etimológica** ligando prefixos e palavras irmãs com linhas animadas.
+
+---
+
+## 5. Frente de Exploração: Notificações Educativas & Próximas Features (Ciclo 11)
+
+- **Problema identificado:** `scheduleDailyWordReminder` usava um único trigger `DAILY` com texto estático (*"Reserve 1 minuto hoje..."*), repetindo a mesma mensagem todos os dias sem ensinar nenhuma palavra na própria notificação.
+- **Solução proposta:**
+  - Fila rolante de **14 dias** (`DATE` triggers) selecionando palavras inéditas/SRS do acervo local alinhadas às trilhas do usuário.
+  - Conteúdo rico direto na notificação (`palavra • IPA`, definição curta e frase de exemplo real) para aprendizado passivo sem precisar abrir o app.
+  - Ações rápidas na notificação (`Já sei ✓` e `Salvar ★`) e escolha de horário no Perfil (`preferredReminderHour`) + botão de teste imediato.
+- **Restrições técnicas & riscos:**
+  - Limite de 64 notificações locais agendadas no iOS (14 dias fica bem abaixo do teto).
+  - No Android, texto multi-linha depende de `body` conciso e claro; evitar truncamento excessivo mantendo definição + exemplo objetivos.
+  - Sem servidor push remoto: a fila é renovada localmente sempre que o app abre ou preferências mudam.
+
+---
+
+## 6. Frente de Exploração: Aprendizado Passivo, Coleções, Duelos & Sync Rico (Ciclo 12)
+
+- **Micro-Quiz na Notificação:** alternar dias de Palavra do Dia com mini-desafios de parônimos/lacunas (`Responder A` / `Responder B`) com feedback imediato e atualização do SRS sem abrir o app.
+- **Múltiplos Lembretes & Horário Adaptativo:** suporte a 1x ou 2x/dia (`reminderFrequency`, `secondaryReminderHour`) e cálculo do horário mais provável de abertura a partir de `analytics_events` (`app_open`).
+- **Widget Conectado ao SQLite + Favoritar (`★`):** alimentar o widget Glance com até 30 palavras do SQLite (priorizando SRS pendente e trilhas), adicionar botão de favoritar e importar ações feitas no widget de volta para o app.
+- **Captura Externa (`PROCESS_TEXT` / `SEND` / Deep Link):** permitir selecionar texto em outros apps Android ou abrir `vocabulando://lookup?text=...` para consultar ou importar direto.
+- **Coleções Personalizadas & Desafio em Dupla:** pastas temáticas (*Redação*, *Reuniões*) com mini-simulado dedicado, e código/link compartilhável de 5 palavras (`vocabulando://duel?c=...`) para comparar acertos sem ranking tóxico.
+- **Sync Bidirecional Rico (`/api/me/sync`):** convergir `studiedIds`, `habit` (streak/escudos/XP), `preferredReminderHour` e `collections` entre Mobile e API.
