@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { MOBILE_LEXICON } from "../data/mobileLexicon";
 import { queryLocalLexicon } from "../storage/localDb";
@@ -22,14 +22,21 @@ interface Props {
   visible: boolean;
   palette: VocabPalette;
   apiBaseUrl: string;
+  initialQuery?: string;
   onClose: () => void;
 }
 
-export function DictionaryLookupModal({ visible, palette, apiBaseUrl, onClose }: Props) {
-  const [query, setQuery] = useState("");
+export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQuery, onClose }: Props) {
+  const [query, setQuery] = useState(initialQuery ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
+
+  useEffect(() => {
+    if (visible && initialQuery) {
+      setQuery(initialQuery);
+    }
+  }, [visible, initialQuery]);
 
   async function search() {
     const clean = query.trim();

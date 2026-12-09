@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
+import { z } from "zod";
 import {
   ActiveSentenceRequestSchema,
   CollectionCreateSchema,
@@ -37,6 +38,7 @@ import {
   getUserById,
   openDatabase,
   recordIdempotentEvent,
+  syncUserRichState,
 } from "./db.mjs";
 import { CURATED_WORDS } from "./lexicon.mjs";
 import { createLogger } from "./logger.mjs";
@@ -469,6 +471,9 @@ export function createApiServer(options = {}) {
         const savedIds = Array.from(
           new Set((data.collections ?? []).flatMap((c) => c.wordIds ?? [])),
         );
+        const studiedIds = Array.from(
+          new Set((data.events ?? []).map((e) => e.word_id).filter(Boolean)),
+        );
         const srsCards = {};
         for (const c of data.srsCards ?? []) {
           srsCards[c.word_id] = {
@@ -483,8 +488,57 @@ export function createApiServer(options = {}) {
         }
         sendJson(res, 200, {
           totalXp: data.habit?.totalXp ?? 0,
+          habit: data.habit,
+          preferredReminderHour: data.user?.preferences?.preferredReminderHour ?? 9,
+          collections: (data.collections ?? []).map((c) => ({
+            id: c.id,
+            name: c.name,
+            wordIds: c.wordIds ?? [],
+            createdAt: c.created_at,
+          })),
           savedIds,
+          studiedIds,
           srsCards,
+        });
+        return;
+      }
+
+      if (req.method === "POST" && url.pathname === "/api/me/sync") {
+        const SyncPayloadSchema = z.object({
+          preferredReminderHour: z.number().int().min(0).max(23).optional(),
+          habit: z
+            .object({
+              totalXp: z.number().int().min(0).optional(),
+              currentStreak: z.number().int().min(0).optional(),
+              longestStreak: z.number().int().min(0).optional(),
+              freezeShields: z.number().int().min(0).optional(),
+              lastActiveDay: z.string().nullable().optional(),
+            })
+            .optional(),
+          collections: z
+            .array(
+              z.object({
+                id: z.string().min(1).max(64),
+                name: z.string().min(1).max(60),
+                wordIds: z.array(z.string().min(1).max(64)).max(500),
+                createdAt: z.string().optional(),
+              }),
+            )
+            .max(50)
+            .optional(),
+        });
+        const raw = await readJsonBody(req);
+        const parsed = SyncPayloadSchema.safeParse(raw);
+        if (!parsed.success) {
+          sendJson(res, 400, { error: "Payload de sync inválido", details: parsed.error.issues });
+          return;
+        }
+        const updated = syncUserRichState(db, userId, parsed.data);
+        sendJson(res, 200, {
+          ok: true,
+          totalXp: updated?.habit?.totalXp ?? 0,
+          habit: updated?.habit,
+          preferredReminderHour: updated?.user?.preferences?.preferredReminderHour ?? 9,
         });
         return;
       }

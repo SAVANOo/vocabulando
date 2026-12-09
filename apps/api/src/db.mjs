@@ -263,6 +263,24 @@ export function exportUserData(db, userId) {
   const habit = getHabitState(db, userId);
   const srsCards = db.prepare(`SELECT * FROM srs_cards WHERE user_id = ?`).all(userId);
   const collections = db.prepare(`SELECT * FROM collections WHERE user_id = ?`).all(userId);
+  const collectionWords = db
+    .prepare(
+      `SELECT cw.collection_id, cw.word_id
+       FROM collection_words cw
+       INNER JOIN collections c ON c.id = cw.collection_id
+       WHERE c.user_id = ?`,
+    )
+    .all(userId);
+  const wordsByCollection = new Map();
+  for (const row of collectionWords) {
+    const arr = wordsByCollection.get(row.collection_id) ?? [];
+    arr.push(row.word_id);
+    wordsByCollection.set(row.collection_id, arr);
+  }
+  const enrichedCollections = collections.map((c) => ({
+    ...c,
+    wordIds: wordsByCollection.get(c.id) ?? [],
+  }));
   const events = db
     .prepare(`SELECT event_id, type, word_id, occurred_at FROM events WHERE user_id = ?`)
     .all(userId);
@@ -279,10 +297,67 @@ export function exportUserData(db, userId) {
     },
     habit,
     srsCards,
-    collections,
+    collections: enrichedCollections,
     eventsCount: events.length,
     events,
   };
+}
+
+export function syncUserRichState(db, userId, payload) {
+  const user = getUserById(db, userId);
+  if (!user) return null;
+
+  db.exec("BEGIN");
+  try {
+    if (payload.habit) {
+      const current = getHabitState(db, userId);
+      const merged = {
+        ...current,
+        totalXp: Math.max(current.totalXp ?? 0, payload.habit.totalXp ?? 0),
+        currentStreak: Math.max(current.currentStreak ?? 0, payload.habit.currentStreak ?? 0),
+        longestStreak: Math.max(current.longestStreak ?? 0, payload.habit.longestStreak ?? 0),
+        freezeShields: Math.max(current.freezeShields ?? 0, payload.habit.freezeShields ?? 0),
+        lastActiveDay:
+          payload.habit.lastActiveDay &&
+          (!current.lastActiveDay || payload.habit.lastActiveDay > current.lastActiveDay)
+            ? payload.habit.lastActiveDay
+            : current.lastActiveDay,
+      };
+      db.prepare(`INSERT OR REPLACE INTO habit_state (user_id, state_json) VALUES (?, ?)`).run(
+        userId,
+        JSON.stringify(merged),
+      );
+    }
+
+    if (typeof payload.preferredReminderHour === "number") {
+      const prefs = JSON.parse(user.preferences_json || "{}");
+      prefs.preferredReminderHour = payload.preferredReminderHour;
+      db.prepare(`UPDATE users SET preferences_json = ? WHERE id = ?`).run(
+        JSON.stringify(prefs),
+        userId,
+      );
+    }
+
+    if (Array.isArray(payload.collections)) {
+      for (const col of payload.collections) {
+        db.prepare(
+          `INSERT OR REPLACE INTO collections (id, user_id, name, created_at) VALUES (?, ?, ?, ?)`,
+        ).run(col.id, userId, col.name, col.createdAt || new Date().toISOString());
+        db.prepare(`DELETE FROM collection_words WHERE collection_id = ?`).run(col.id);
+        for (const wid of col.wordIds ?? []) {
+          db.prepare(
+            `INSERT OR IGNORE INTO collection_words (collection_id, word_id, added_at) VALUES (?, ?, ?)`,
+          ).run(col.id, wid, new Date().toISOString());
+        }
+      }
+    }
+
+    db.exec("COMMIT");
+    return exportUserData(db, userId);
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }
 
 export function deleteUserData(db, userId) {
