@@ -13,6 +13,7 @@ import {
 import { buildQuizBlank } from "@vocabulando/domain";
 import { MOBILE_LEXICON, SYNONYM_ROUNDS, type MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
 import { playUiSound } from "../utils/soundEffects";
 import { speakPtBr } from "../utils/speechPtBr";
 import { AppIcon, MascotLikeSvg } from "./AppIcon";
@@ -258,23 +259,39 @@ export function LessonSessionRunner({
     return (
       <View style={styles.doneWrap}>
         <MascotLikeSvg accent={palette.accent} gold={palette.gold} mood="combo" />
-        <Text style={[styles.doneTitle, { color: palette.text }]}>Lição concluída!</Text>
+        <Text style={[styles.doneTitle, { color: palette.text, fontFamily: typography.serif }]}>
+          Lição concluída
+        </Text>
         <Text style={{ color: palette.muted, fontSize: 13, textAlign: "center" }}>
           Você completou todas as etapas{totalWrong > 0 ? " e corrigiu os erros no final" : " sem erros"}.
         </Text>
 
-        <View style={styles.statsRow}>
-          <View style={[styles.statCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Text style={{ color: palette.accent, fontSize: 20, fontWeight: "800" }}>+{xpEarned}</Text>
-            <Text style={{ color: palette.muted, fontSize: 11 }}>XP Ganho</Text>
+        <View
+          style={[
+            styles.summaryBox,
+            { backgroundColor: palette.surface, borderColor: palette.border, borderRadius: palette.cardRadius },
+          ]}
+        >
+          <View style={styles.summaryHero}>
+            <Text style={[{ color: palette.accent, fontSize: 28, fontWeight: "700" }, typography.tabularNums]}>
+              +{xpEarned} XP
+            </Text>
+            <Text style={{ color: palette.muted, fontSize: 12 }}>Recompensa da lição</Text>
           </View>
-          <View style={[styles.statCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Text style={{ color: palette.success, fontSize: 20, fontWeight: "800" }}>{accuracy}%</Text>
-            <Text style={{ color: palette.muted, fontSize: 11 }}>Precisão</Text>
-          </View>
-          <View style={[styles.statCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-            <Text style={{ color: palette.gold, fontSize: 20, fontWeight: "800" }}>{totalWrong}</Text>
-            <Text style={{ color: palette.muted, fontSize: 11 }}>Corrigidos</Text>
+          <View style={[styles.summaryDivider, { backgroundColor: palette.border }]} />
+          <View style={styles.summaryMetaRow}>
+            <View style={styles.summaryMetaItem}>
+              <Text style={[{ color: palette.success, fontSize: 18, fontWeight: "700" }, typography.tabularNums]}>
+                {accuracy}%
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: 11 }}>Precisão</Text>
+            </View>
+            <View style={styles.summaryMetaItem}>
+              <Text style={[{ color: palette.gold, fontSize: 18, fontWeight: "700" }, typography.tabularNums]}>
+                {totalWrong}
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: 11 }}>Corrigidos</Text>
+            </View>
           </View>
         </View>
 
@@ -283,8 +300,8 @@ export function LessonSessionRunner({
           style={[styles.primaryBtn, { backgroundColor: palette.accent, width: "100%" }]}
           onPress={() => onCompleteLesson(nodeId, xpEarned)}
         >
-          <Text style={{ color: palette.accentInk, fontWeight: "800", fontSize: 15 }}>
-            Concluir e voltar à Trilha ✓
+          <Text style={{ color: palette.accentInk, fontWeight: "700", fontSize: 15 }}>
+            Concluir e voltar à Trilha
           </Text>
         </Pressable>
       </View>
@@ -302,8 +319,13 @@ export function LessonSessionRunner({
     >
       {/* Barra de acompanhamento da lição */}
       <View style={styles.topHeader}>
-        <Pressable accessibilityRole="button" onPress={onExit} style={styles.exitBtn}>
-          <Text style={{ color: palette.muted, fontSize: 15, fontWeight: "700" }}>✕</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Sair da lição"
+          onPress={onExit}
+          style={styles.exitBtn}
+        >
+          <AppIcon name="close" size={18} color={palette.muted} />
         </Pressable>
         <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
           <View
@@ -316,7 +338,7 @@ export function LessonSessionRunner({
             ]}
           />
         </View>
-        <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "700" }}>
+        <Text style={[{ color: palette.muted, fontSize: 12, fontWeight: "700" }, typography.tabularNums]}>
           {cursor + 1}/{queue.length}
         </Text>
       </View>
@@ -497,39 +519,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
   },
-  exitBtn: { paddingHorizontal: 6, paddingVertical: 4 },
+  exitBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   progressTrack: { flex: 1, height: 8, borderRadius: 999, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 999 },
   centerBody: { flex: 1, justifyContent: "center", paddingHorizontal: 16, gap: 10 },
-  badgePill: { alignSelf: "center", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
-  card: { borderWidth: 1, borderRadius: 18, padding: 16, gap: 12 },
+  badgePill: { alignSelf: "center", borderRadius: 8, paddingHorizontal: 12, paddingVertical: 5 },
+  card: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 12 },
   prompt: { fontSize: 17, lineHeight: 24, fontWeight: "600" },
   audioBtn: {
-    borderWidth: 1.5,
-    borderRadius: 12,
-    paddingVertical: 12,
+    borderWidth: 1,
+    borderRadius: 8,
+    minHeight: 44,
     flexDirection: "row",
     justifyContent: "center",
     alignItems: "center",
     gap: 8,
   },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16 },
-  optBtn: { borderWidth: 1.5, borderRadius: 12, padding: 13, alignItems: "center" },
-  primaryBtn: { borderRadius: 12, paddingVertical: 12, alignItems: "center" },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 44, paddingHorizontal: 14, paddingVertical: 11, fontSize: 16 },
+  optBtn: { borderWidth: 1, borderRadius: 8, minHeight: 44, justifyContent: "center", padding: 13, alignItems: "center" },
+  primaryBtn: { borderRadius: 8, minHeight: 44, justifyContent: "center", alignItems: "center" },
   feedbackFooter: {
     borderTopWidth: 2,
     padding: 16,
     gap: 8,
   },
   doneWrap: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, gap: 14 },
-  doneTitle: { fontSize: 24, fontWeight: "800" },
-  statsRow: { flexDirection: "row", gap: 10, width: "100%", marginVertical: 6 },
-  statCard: {
-    flex: 1,
+  doneTitle: { fontSize: 26, fontWeight: "700" },
+  summaryBox: {
+    width: "100%",
     borderWidth: 1,
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: "center",
-    gap: 2,
+    padding: 16,
+    gap: 12,
+    marginVertical: 6,
   },
+  summaryHero: { alignItems: "center", gap: 2 },
+  summaryDivider: { height: 1, width: "100%" },
+  summaryMetaRow: { flexDirection: "row", justifyContent: "space-around" },
+  summaryMetaItem: { alignItems: "center", gap: 2 },
 });

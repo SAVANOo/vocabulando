@@ -5,3 +5,4 @@ export * from "./security.ts";
 export * from "./quiz.ts";
 export * from "./pathSession.ts";
 export * from "./duel.ts";
+export * from "./seasonal.ts";

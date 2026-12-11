@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Check, Share2, Sparkles, Volume2 } from "lucide-react";
+import { Bookmark, Check, Share2, Volume2 } from "lucide-react";
 import type { RegisterLevel, WordEntry } from "@vocabulando/domain";
 import { apiFetch, recordEvent } from "../apiClient.ts";
 
@@ -17,6 +17,8 @@ export interface WordCardCollection {
   wordIds: string[];
 }
 
+type CardTab = "verbete" | "etimologia" | "praticar";
+
 interface Props {
   userId: string;
   word: WordEntry;
@@ -26,6 +28,7 @@ interface Props {
 }
 
 export function WordCard({ userId, word, collections, onToggleSave, onWordStudied }: Props) {
+  const [cardTab, setCardTab] = useState<CardTab>("verbete");
   const [aiExample, setAiExample] = useState<string | null>(null);
   const [sentence, setSentence] = useState("");
   const [sentenceFeedback, setSentenceFeedback] = useState<string | null>(null);
@@ -48,7 +51,16 @@ export function WordCard({ userId, word, collections, onToggleSave, onWordStudie
     if ("speechSynthesis" in window) {
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(word.word);
-      utter.lang = word.languageCode;
+      const targetLang = word.languageCode || "pt-BR";
+      utter.lang = targetLang;
+      const voices = window.speechSynthesis.getVoices();
+      const preferredVoice =
+        voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith("pt-br")) ??
+        voices.find((v) => v.lang.toLowerCase().startsWith("pt"));
+      if (preferredVoice) {
+        utter.voice = preferredVoice;
+      }
       window.speechSynthesis.speak(utter);
     }
   }
@@ -99,26 +111,26 @@ export function WordCard({ userId, word, collections, onToggleSave, onWordStudie
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    ctx.fillStyle = "#0b0c10";
+    ctx.fillStyle = "#f6f3ec";
     ctx.fillRect(0, 0, 1080, 1080);
 
-    ctx.strokeStyle = "#e8b86d";
+    ctx.strokeStyle = "#246a52";
     ctx.lineWidth = 6;
     ctx.strokeRect(48, 48, 984, 984);
 
-    ctx.fillStyle = "#e8b86d";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText("VOCABULANDO • PALAVRA DO DIA", 96, 130);
+    ctx.fillStyle = "#8a5a10";
+    ctx.font = "bold 26px sans-serif";
+    ctx.fillText("Vocabulando · Caderno Lexicográfico", 96, 130);
 
-    ctx.fillStyle = "#f4f1ea";
+    ctx.fillStyle = "#1c1b18";
     ctx.font = "bold 84px Georgia, serif";
     ctx.fillText(word.word, 96, 290);
 
-    ctx.fillStyle = "#e8b86d";
+    ctx.fillStyle = "#246a52";
     ctx.font = "32px monospace";
-    ctx.fillText(`${word.phoneticIpa} • ${word.partOfSpeech}`, 96, 355);
+    ctx.fillText(`${word.phoneticIpa} · ${word.partOfSpeech}`, 96, 355);
 
-    ctx.fillStyle = "#f4f1ea";
+    ctx.fillStyle = "#1c1b18";
     ctx.font = "38px sans-serif";
     const words = word.shortDefinition.split(" ");
     let line = "";
@@ -135,19 +147,19 @@ export function WordCard({ userId, word, collections, onToggleSave, onWordStudie
     }
     if (line.trim()) ctx.fillText(line.trim(), 96, y);
 
-    ctx.fillStyle = "#b2b7c4";
+    ctx.fillStyle = "#656056";
     ctx.font = "italic 30px Georgia, serif";
     ctx.fillText(word.etymologySummary.slice(0, 68), 96, 940);
 
     const a = document.createElement("a");
     a.href = canvas.toDataURL("image/png");
-    a.download = `vocabulando-${word.id}.png`;
+    a.download = `vocabulando-${word.word}.png`;
     a.click();
   }
 
   return (
     <article className="word-card" aria-label={`Palavra ${word.word}`}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "1rem", flexWrap: "wrap" }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <h2 className="word-title">{word.word}</h2>
@@ -156,7 +168,7 @@ export function WordCard({ userId, word, collections, onToggleSave, onWordStudie
             </button>
           </div>
           <div className="ipa">
-            {word.phoneticIpa} • {word.partOfSpeech}
+            {word.phoneticIpa} · {word.partOfSpeech}
           </div>
         </div>
 
@@ -201,99 +213,129 @@ export function WordCard({ userId, word, collections, onToggleSave, onWordStudie
         ))}
       </div>
 
-      <p style={{ fontSize: "1.06rem" }}>{word.shortDefinition}</p>
-
-      <blockquote className="panel" style={{ borderLeft: "3px solid var(--accent)" }}>
-        "{word.exampleSentence}"
-      </blockquote>
-
-      {word.paronymPair && (
-        <div className="panel" style={{ borderColor: "rgba(232,184,109,0.45)" }}>
-          <strong>Atenção (Parônimo — não confunda com "{word.paronymPair.confusableWith}"):</strong>{" "}
-          <span style={{ color: "var(--muted)" }}>{word.paronymPair.differenceNote}</span>
-        </div>
-      )}
-
-      {/* Etimologia Visual */}
-      <div className="panel">
-        <strong style={{ color: "var(--accent)", fontSize: "0.86rem" }}>ETIMOLOGIA VISUAL</strong>
-        <p style={{ fontSize: "0.9rem", color: "var(--muted)", margin: "0.3rem 0 0.6rem" }}>
-          {word.etymologySummary}
-        </p>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
-          {word.etymologyParts.map((part) => (
-            <div
-              key={`${word.id}-${part.part}`}
-              style={{
-                background: "var(--bg)",
-                border: "1px solid var(--border)",
-                borderRadius: "10px",
-                padding: "0.45rem 0.7rem",
-                fontSize: "0.82rem",
-              }}
-            >
-              <strong>{part.part}</strong> ({part.originLanguage}): {part.meaning}
-              {part.relatedWords.length > 0 && (
-                <div style={{ color: "var(--muted)", marginTop: "0.2rem" }}>
-                  Irmãs: {part.relatedWords.join(", ")}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Sinônimos por Nuance */}
-      {word.synonyms.length > 0 && (
-        <div className="panel">
-          <strong style={{ color: "var(--accent)", fontSize: "0.86rem" }}>SINÔNIMOS POR CONTEXTO</strong>
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.35rem", marginTop: "0.4rem" }}>
-            {word.synonyms.map((s) => (
-              <div key={s.word} style={{ fontSize: "0.88rem" }}>
-                <strong>{s.word}</strong>{" "}
-                <span style={{ color: "var(--accent)" }}>[{s.register} • {s.tone}]</span> —{" "}
-                <span style={{ color: "var(--muted)" }}>{s.nuanceNote}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Modo Palavra no Contexto + Prática Ativa */}
-      <div className="panel">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
-          <strong style={{ fontSize: "0.86rem", display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-            <Sparkles size={15} color="var(--accent)" /> Palavra no Contexto &amp; Prática Ativa
-          </strong>
-          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
-            {(["corporativo", "academico", "literario", "cotidiano"] as const).map((ctx) => (
-              <button key={ctx} type="button" className="btn" onClick={() => generateContext(ctx)}>
-                {ctx}
-              </button>
-            ))}
-          </div>
-        </div>
-        {aiExample && (
-          <p style={{ marginTop: "0.65rem", fontSize: "0.92rem", color: "var(--text)" }}>{aiExample}</p>
-        )}
-
-        <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
-          <input
-            className="input"
-            placeholder={`Escreva uma frase usando "${word.word}"...`}
-            value={sentence}
-            onChange={(e) => setSentence(e.target.value)}
-          />
-          <button type="button" className="btn primary" onClick={submitSentence}>
-            Avaliar (+25 XP)
+      {/* Abas internas da ficha-verbete */}
+      <div className="verbete-tabs" role="tablist" aria-label={`Seções de ${word.word}`}>
+        {(
+          [
+            ["verbete", "Verbete"],
+            ["etimologia", "Etimologia & Uso"],
+            ["praticar", "Praticar"],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={cardTab === id}
+            className={`verbete-tab ${cardTab === id ? "active" : ""}`}
+            onClick={() => setCardTab(id)}
+          >
+            {label}
           </button>
-        </div>
-        {sentenceFeedback && (
-          <p style={{ marginTop: "0.45rem", fontSize: "0.86rem", color: "var(--green)" }}>
-            {sentenceFeedback}
-          </p>
-        )}
+        ))}
       </div>
+
+      {cardTab === "verbete" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          <p style={{ fontSize: "1.06rem" }}>{word.shortDefinition}</p>
+
+          <blockquote
+            className="panel"
+            style={{ borderLeft: "3px solid var(--accent)", fontFamily: "var(--serif)", fontStyle: "italic", fontSize: "1.05rem" }}
+          >
+            "{word.exampleSentence}"
+          </blockquote>
+
+          {word.paronymPair && (
+            <div className="panel" style={{ borderColor: "var(--gold)" }}>
+              <strong>Não confunda com "{word.paronymPair.confusableWith}":</strong>{" "}
+              <span style={{ color: "var(--muted)" }}>{word.paronymPair.differenceNote}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {cardTab === "etimologia" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
+          <div className="panel">
+            <strong style={{ color: "var(--accent)", fontSize: "0.92rem" }}>Etimologia visual</strong>
+            <p style={{ fontSize: "0.92rem", color: "var(--muted)", margin: "0.35rem 0 0.7rem" }}>
+              {word.etymologySummary}
+            </p>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+              {word.etymologyParts.map((part) => (
+                <div
+                  key={`${word.id}-${part.part}`}
+                  style={{
+                    background: "var(--surface)",
+                    border: "1px solid var(--border)",
+                    borderRadius: "var(--inner-radius)",
+                    padding: "0.5rem 0.75rem",
+                    fontSize: "0.84rem",
+                  }}
+                >
+                  <strong>{part.part}</strong> ({part.originLanguage}): {part.meaning}
+                  {part.relatedWords.length > 0 && (
+                    <div style={{ color: "var(--muted)", marginTop: "0.2rem" }}>
+                      Irmãs: {part.relatedWords.join(", ")}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {word.synonyms.length > 0 && (
+            <div className="panel">
+              <strong style={{ color: "var(--accent)", fontSize: "0.92rem" }}>Sinônimos por contexto</strong>
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.4rem", marginTop: "0.45rem" }}>
+                {word.synonyms.map((s) => (
+                  <div key={s.word} style={{ fontSize: "0.9rem" }}>
+                    <strong>{s.word}</strong>{" "}
+                    <span style={{ color: "var(--accent)" }}>[{s.register} · {s.tone}]</span> —{" "}
+                    <span style={{ color: "var(--muted)" }}>{s.nuanceNote}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {cardTab === "praticar" && (
+        <div className="panel">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}>
+            <strong style={{ fontSize: "0.92rem" }}>Palavra no contexto e prática ativa</strong>
+            <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap" }}>
+              {(["corporativo", "academico", "literario", "cotidiano"] as const).map((ctx) => (
+                <button key={ctx} type="button" className="btn" onClick={() => generateContext(ctx)}>
+                  {ctx}
+                </button>
+              ))}
+            </div>
+          </div>
+          {aiExample && (
+            <p style={{ marginTop: "0.65rem", fontSize: "0.92rem", color: "var(--text)" }}>{aiExample}</p>
+          )}
+
+          <div style={{ display: "flex", gap: "0.5rem", marginTop: "0.75rem" }}>
+            <input
+              className="input"
+              placeholder={`Escreva uma frase usando "${word.word}"...`}
+              value={sentence}
+              onChange={(e) => setSentence(e.target.value)}
+            />
+            <button type="button" className="btn primary" onClick={submitSentence}>
+              Avaliar (+25 XP)
+            </button>
+          </div>
+          {sentenceFeedback && (
+            <p style={{ marginTop: "0.45rem", fontSize: "0.86rem", color: "var(--green)" }}>
+              {sentenceFeedback}
+            </p>
+          )}
+        </div>
+      )}
 
       <div style={{ display: "flex", justifyContent: "flex-end" }}>
         <button type="button" className="btn" onClick={markViewed}>

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Download, Flame, Plus, Shield, Sparkles, Trash2, UserCheck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Download, Flame, Moon, Plus, Shield, Sun, Trash2, UserCheck } from "lucide-react";
 import type {
   LanguageCode,
   RegisterLevel,
@@ -16,6 +16,7 @@ import {
   setAuthToken,
   type MeResponse,
 } from "./apiClient.ts";
+import { BrandLogoI4 } from "./components/BrandLogoI4.tsx";
 import { OnboardingModal } from "./components/OnboardingModal.tsx";
 import { WordCard } from "./components/WordCard.tsx";
 
@@ -44,9 +45,21 @@ interface SrsDueItem {
 }
 
 export function App() {
+  const [theme, setTheme] = useState<"day" | "night">(() => {
+    try {
+      const saved = window.localStorage.getItem("vocabulando.theme");
+      return saved === "night" ? "night" : "day";
+    } catch {
+      return "day";
+    }
+  });
   const [authToken, setTokenState] = useState<string | null>(null);
   const [me, setMe] = useState<MeResponse | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [feedLoading, setFeedLoading] = useState(false);
+  const [dictLoading, setDictLoading] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboardingDismissedRef = useRef(false);
   const [tab, setTab] = useState<Tab>("feed");
   const [lang, setLang] = useState<LanguageCode>("pt-BR");
   const [category, setCategory] = useState<TrackCategory | "">("");
@@ -94,42 +107,78 @@ export function App() {
   } | null>(null);
 
   const refreshProfile = useCallback(async (token: string) => {
-    const [meData, colsData, dueData] = await Promise.all([
-      apiFetch<MeResponse>(token, "/api/me"),
-      apiFetch<{ collections: CollectionItem[] }>(token, "/api/collections"),
-      apiFetch<{ due: SrsDueItem[] }>(token, "/api/srs/due"),
-    ]);
-    setMe(meData);
-    setCollections(colsData.collections);
-    setDueItems(dueData.due);
-    if (Object.keys(meData.preferences ?? {}).length === 0) {
-      setShowOnboarding(true);
+    setLoadError(null);
+    try {
+      const [meData, colsData, dueData] = await Promise.all([
+        apiFetch<MeResponse>(token, "/api/me"),
+        apiFetch<{ collections: CollectionItem[] }>(token, "/api/collections"),
+        apiFetch<{ due: SrsDueItem[] }>(token, "/api/srs/due"),
+      ]);
+      setMe(meData);
+      setCollections(colsData.collections);
+      setDueItems(dueData.due);
+      if (Object.keys(meData.preferences ?? {}).length === 0 && !onboardingDismissedRef.current) {
+        setShowOnboarding(true);
+      }
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Não foi possível carregar seu caderno.");
     }
   }, []);
 
   useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    try {
+      window.localStorage.setItem("vocabulando.theme", theme);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
     void (async () => {
-      const token = await ensureAuthToken();
-      setTokenState(token);
-      await refreshProfile(token);
+      try {
+        const token = await ensureAuthToken();
+        setTokenState(token);
+        await refreshProfile(token);
+      } catch (err) {
+        setLoadError(err instanceof Error ? err.message : "Erro ao conectar ao servidor.");
+      }
     })();
   }, [refreshProfile]);
 
   useEffect(() => {
     if (!authToken) return;
+    let cancelled = false;
     void (async () => {
-      const items = await fetchFeed(authToken, lang, category);
-      const preferredTracks = Array.isArray(me?.preferences?.tracks)
-        ? (me.preferences.tracks as string[])
-        : [];
-      if (!category && preferredTracks.length > 0) {
-        const filtered = items.filter((w) => preferredTracks.includes(w.category));
-        setWords(filtered.length > 0 ? filtered : items);
-      } else {
-        setWords(items);
+      await Promise.resolve();
+      if (cancelled) return;
+      setFeedLoading(true);
+      try {
+        const items = await fetchFeed(authToken, lang, category);
+        if (cancelled) return;
+        const preferredTracks = Array.isArray(me?.preferences?.tracks)
+          ? (me.preferences.tracks as string[])
+          : [];
+        if (!category && preferredTracks.length > 0) {
+          const filtered = items.filter((w) => preferredTracks.includes(w.category));
+          setWords(filtered.length > 0 ? filtered : items);
+        } else {
+          setWords(items);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setLoadError(err instanceof Error ? err.message : "Erro ao carregar verbetes.");
+        }
+      } finally {
+        if (!cancelled) setFeedLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [authToken, lang, category, me?.preferences]);
+
+  const wordById = useMemo(() => new Map(words.map((w) => [w.id, w])), [words]);
 
   async function toggleFavorite(wordId: string, collectionId: string) {
     if (!authToken) return;
@@ -150,11 +199,18 @@ export function App() {
 
   async function handleDictionaryLookup() {
     if (!authToken || dictQuery.trim().length < 2) return;
-    const res = await apiFetch<NonNullable<typeof dictResult>>(
-      authToken,
-      `/api/dictionary/lookup?word=${encodeURIComponent(dictQuery.trim())}&lang=${lang}`,
-    );
-    setDictResult(res);
+    setDictLoading(true);
+    try {
+      const res = await apiFetch<NonNullable<typeof dictResult>>(
+        authToken,
+        `/api/dictionary/lookup?word=${encodeURIComponent(dictQuery.trim())}&lang=${lang}`,
+      );
+      setDictResult(res);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Erro ao consultar o dicionário.");
+    } finally {
+      setDictLoading(false);
+    }
   }
 
   async function handleCreateCollection() {
@@ -184,7 +240,7 @@ export function App() {
       ...prev,
       [q.wordId]: correct
         ? "Correto! (+15 XP)"
-        : `A resposta correta é "${q.correctAnswer}" (agendada no SRS).`,
+        : `A resposta correta é "${q.correctAnswer}" (agendada para revisão).`,
     }));
     await recordEvent(authToken, "QUIZ_ANSWERED", q.wordId, { correct });
     await refreshProfile(authToken);
@@ -276,11 +332,37 @@ export function App() {
     setAccountStatus("Dados anteriores removidos permanentemente (LGPD).");
   }
 
+  if (loadError && (!authToken || !me)) {
+    return (
+      <div className="container" style={{ paddingTop: "4rem", textAlign: "center" }}>
+        <div className="brand-lockup" style={{ justifyContent: "center", marginBottom: "1rem" }}>
+          <BrandLogoI4 variant="header" />
+          <h1 className="brand">Vocabulando</h1>
+        </div>
+        <p style={{ color: "var(--red)", marginBottom: "1rem" }}>{loadError}</p>
+        <button
+          type="button"
+          className="btn primary"
+          onClick={() => {
+            setLoadError(null);
+            if (authToken) void refreshProfile(authToken);
+            else window.location.reload();
+          }}
+        >
+          Tentar novamente
+        </button>
+      </div>
+    );
+  }
+
   if (!authToken || !me) {
     return (
       <div className="container" style={{ paddingTop: "4rem", textAlign: "center" }}>
-        <h1 className="brand">Vocabulando</h1>
-        <p style={{ color: "var(--muted)", marginTop: "0.5rem" }}>Preparando seu léxico...</p>
+        <div className="brand-lockup" style={{ justifyContent: "center", marginBottom: "0.75rem" }}>
+          <BrandLogoI4 variant="header" loop />
+          <h1 className="brand">Vocabulando</h1>
+        </div>
+        <p style={{ color: "var(--muted)", marginTop: "0.5rem" }}>Preparando seu caderno lexicográfico...</p>
       </div>
     );
   }
@@ -292,7 +374,12 @@ export function App() {
       {showOnboarding && (
         <OnboardingModal
           userId={authToken}
+          onClose={() => {
+            onboardingDismissedRef.current = true;
+            setShowOnboarding(false);
+          }}
           onComplete={() => {
+            onboardingDismissedRef.current = true;
             setShowOnboarding(false);
             void refreshProfile(authToken);
           }}
@@ -301,10 +388,13 @@ export function App() {
 
       <header className="topbar">
         <div style={{ display: "flex", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-          <span className="brand">Vocabulando</span>
+          <div className="brand-lockup">
+            <BrandLogoI4 variant="header" />
+            <span className="brand">Vocabulando</span>
+          </div>
           <nav className="nav-tabs" aria-label="Navegação principal">
             <button type="button" className={`btn ${tab === "feed" ? "active" : ""}`} onClick={() => setTab("feed")}>
-              Feed
+              Verbetes
             </button>
             <button
               type="button"
@@ -314,7 +404,7 @@ export function App() {
                 void loadQuiz();
               }}
             >
-              Quiz &amp; SRS ({dueItems.length})
+              Prática &amp; Revisão ({dueItems.length})
             </button>
             <button
               type="button"
@@ -328,7 +418,7 @@ export function App() {
               className={`btn ${tab === "refiner" ? "active" : ""}`}
               onClick={() => setTab("refiner")}
             >
-              <Sparkles size={14} /> Refinador Web
+              Refinador Web
             </button>
             <button
               type="button"
@@ -345,12 +435,21 @@ export function App() {
                 void loadAdminPanel();
               }}
             >
-              Admin
+              Administração
             </button>
           </nav>
         </div>
 
         <div className="hud">
+          <button
+            type="button"
+            className="btn"
+            aria-label={theme === "day" ? "Ativar modo noite" : "Ativar modo dia"}
+            onClick={() => setTheme((t) => (t === "day" ? "night" : "day"))}
+          >
+            {theme === "day" ? <Moon size={16} /> : <Sun size={16} />}
+            {theme === "day" ? "Noite" : "Dia"}
+          </button>
           <select
             aria-label="Idioma do léxico"
             value={lang}
@@ -374,6 +473,26 @@ export function App() {
       </header>
 
       <main className="container">
+        {loadError && (
+          <div
+            className="panel"
+            style={{
+              borderColor: "var(--red)",
+              marginBottom: "1rem",
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "1rem",
+              flexWrap: "wrap",
+            }}
+          >
+            <span style={{ color: "var(--red)" }}>{loadError}</span>
+            <button type="button" className="btn" onClick={() => void refreshProfile(authToken)}>
+              Tentar novamente
+            </button>
+          </div>
+        )}
+
         {tab === "feed" && (
           <section className="feed-snap">
             <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
@@ -384,8 +503,19 @@ export function App() {
                 value={dictQuery}
                 onChange={(e) => setDictQuery(e.target.value)}
               />
-              <button type="button" className="btn" onClick={() => void handleDictionaryLookup()}>
-                Consultar Dicionário
+              <button
+                type="button"
+                className="btn"
+                disabled={dictLoading}
+                onClick={() => void handleDictionaryLookup()}
+              >
+                {dictLoading ? (
+                  <>
+                    <BrandLogoI4 variant="inline" size={18} loop /> Consultando...
+                  </>
+                ) : (
+                  "Consultar Dicionário"
+                )}
               </button>
             </div>
 
@@ -461,6 +591,14 @@ export function App() {
               </div>
             )}
 
+            {feedLoading && (
+              <div className="word-card" aria-label="Carregando verbetes">
+                <div className="skeleton-bar" style={{ width: "36%", height: "28px" }} />
+                <div className="skeleton-bar" style={{ width: "22%" }} />
+                <div className="skeleton-bar" style={{ width: "85%" }} />
+              </div>
+            )}
+
             {words.map((w) => (
               <WordCard
                 key={w.id}
@@ -476,19 +614,22 @@ export function App() {
 
         {tab === "quiz" && (
           <section className="feed-snap">
-            <h2>Micro-Quiz Contextual &amp; Revisão SRS</h2>
+            <h2>Prática Contextual &amp; Revisão</h2>
             <p style={{ color: "var(--muted)" }}>
-              Erros entram automaticamente na fila de Repetição Espaçada ({dueItems.length} pendente(s) hoje).
+              Erros entram automaticamente na fila de revisão espaçada ({dueItems.length} pendente(s) hoje).
             </p>
             {dueItems.length > 0 && (
               <div className="panel">
-                <strong style={{ color: "var(--accent)", fontSize: "0.86rem" }}>FILA DE REVISÃO SRS</strong>
+                <strong style={{ color: "var(--accent)", fontSize: "0.92rem" }}>Fila de revisão</strong>
                 <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginTop: "0.5rem" }}>
-                  {dueItems.map((item) => (
-                    <span key={item.wordId} className="pill">
-                      {item.wordId} • intervalo {item.intervalDays}d • falhas {item.lapses}
-                    </span>
-                  ))}
+                  {dueItems.map((item) => {
+                    const label = wordById.get(item.wordId)?.word ?? "Verbete em revisão";
+                    return (
+                      <span key={item.wordId} className="pill">
+                        {label} · intervalo {item.intervalDays}d · falhas {item.lapses}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -525,16 +666,23 @@ export function App() {
                 <Plus size={16} /> Criar coleção
               </button>
             </div>
-            {collections.map((c) => (
-              <div key={c.id} className="word-card">
-                <h3>{c.name}</h3>
-                <p style={{ color: "var(--muted)" }}>
-                  {c.wordIds.length === 0
-                    ? "Nenhuma palavra salva ainda nesta coleção."
-                    : `Palavras salvas: ${c.wordIds.join(", ")}`}
-                </p>
-              </div>
-            ))}
+            {collections.map((c) => {
+              const resolvedLabels = c.wordIds
+                .map((id) => wordById.get(id)?.word)
+                .filter((w): w is string => Boolean(w));
+              return (
+                <div key={c.id} className="word-card">
+                  <h3>{c.name}</h3>
+                  <p style={{ color: "var(--muted)" }}>
+                    {c.wordIds.length === 0
+                      ? "Nenhuma palavra salva ainda nesta coleção."
+                      : resolvedLabels.length > 0
+                        ? `Palavras salvas: ${resolvedLabels.join(", ")}`
+                        : `${c.wordIds.length} palavra(s) salva(s) nesta coleção.`}
+                  </p>
+                </div>
+              );
+            })}
           </section>
         )}
 
@@ -545,9 +693,15 @@ export function App() {
               Cole um parágrafo ou e-mail e receba sugestões de substituição por registro sem perder naturalidade.
             </p>
             <div className="word-card">
-              <textarea rows={4} value={draftText} onChange={(e) => setDraftText(e.target.value)} />
+              <textarea
+                aria-label="Texto para refinar"
+                rows={4}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+              />
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
                 <select
+                  aria-label="Registro linguístico de destino"
                   value={targetRegister}
                   onChange={(e) => setTargetRegister(e.target.value as RegisterLevel)}
                   style={{ maxWidth: "220px" }}
@@ -603,7 +757,8 @@ export function App() {
 
             <div className="word-card">
               <h3 style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                <UserCheck size={18} color="var(--accent)" /> Conta &amp; Autenticação ({me.authKind})
+                <UserCheck size={18} color="var(--accent)" /> Conta &amp; Autenticação (
+                {me.authKind === "guest" ? "Visitante" : "Conta vinculada"})
               </h3>
               <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
                 <button
@@ -678,7 +833,7 @@ export function App() {
 
         {tab === "admin" && (
           <section className="feed-snap">
-            <h2>Painel Administrativo (RBAC)</h2>
+            <h2>Administração</h2>
             {adminError ? (
               <div className="word-card">
                 <p style={{ color: "var(--red)" }}>{adminError}</p>

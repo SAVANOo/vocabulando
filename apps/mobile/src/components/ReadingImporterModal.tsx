@@ -1,8 +1,20 @@
-import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { MOBILE_LEXICON, type MobileWordEntry } from "../data/mobileLexicon";
 import { queryLocalLexicon } from "../storage/localDb";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
+import { AppIcon } from "./AppIcon";
 
 interface Props {
   visible: boolean;
@@ -21,15 +33,17 @@ export function ReadingImporterModal({
   onSaveWord,
   onClose,
 }: Props) {
+  const [prevInitial, setPrevInitial] = useState(initialExcerpt);
   const [excerpt, setExcerpt] = useState(initialExcerpt ?? "");
   const [matches, setMatches] = useState<MobileWordEntry[]>([]);
   const [scanned, setScanned] = useState(false);
 
-  useEffect(() => {
-    if (visible && initialExcerpt) {
+  if (initialExcerpt !== prevInitial) {
+    setPrevInitial(initialExcerpt);
+    if (initialExcerpt) {
       setExcerpt(initialExcerpt);
     }
-  }, [visible, initialExcerpt]);
+  }
 
   function analyzeExcerpt() {
     const tokens = Array.from(
@@ -58,16 +72,32 @@ export function ReadingImporterModal({
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: palette.bg, borderColor: palette.border }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.backdrop}
+      >
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: palette.bg,
+              borderColor: palette.border,
+              borderTopLeftRadius: palette.cardRadius,
+              borderTopRightRadius: palette.cardRadius,
+            },
+          ]}
+        >
           <View style={[styles.topBar, { borderBottomColor: palette.border }]}>
-            <Text style={[styles.title, { color: palette.text }]}>Importar Trecho de Leitura</Text>
+            <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
+              Importar Trecho de Leitura
+            </Text>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Fechar importador"
               onPress={onClose}
-              style={[styles.closeBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+              style={styles.closeBtn}
             >
-              <Text style={{ color: palette.text, fontSize: 12, fontWeight: "700" }}>Fechar</Text>
+              <AppIcon name="close" size={18} color={palette.muted} />
             </Pressable>
           </View>
 
@@ -86,21 +116,28 @@ export function ReadingImporterModal({
               onChangeText={setExcerpt}
               style={[
                 styles.input,
-                { backgroundColor: palette.surface, borderColor: palette.border, color: palette.text },
+                {
+                  backgroundColor: palette.surface,
+                  borderColor: palette.border,
+                  borderRadius: palette.innerRadius,
+                  color: palette.text,
+                },
               ]}
             />
 
             <Pressable
               accessibilityRole="button"
-              style={[styles.btn, { backgroundColor: palette.accent }]}
+              style={[styles.btn, { backgroundColor: palette.accent, borderRadius: palette.innerRadius }]}
               onPress={analyzeExcerpt}
             >
-              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>Analisar palavras do trecho</Text>
+              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
+                Analisar palavras do trecho
+              </Text>
             </Pressable>
 
             {scanned && matches.length === 0 && (
               <Text style={{ color: palette.muted, fontSize: 13 }}>
-                Nenhuma palavra do catálogo identificada exatamente neste trecho. Tente outro parágrafo!
+                Nenhuma palavra do catálogo identificada exatamente neste trecho. Tente outro parágrafo.
               </Text>
             )}
 
@@ -109,68 +146,96 @@ export function ReadingImporterModal({
               return (
                 <View
                   key={item.id}
-                  style={[styles.matchCard, { backgroundColor: palette.surface, borderColor: palette.border }]}
+                  style={[
+                    styles.matchCard,
+                    {
+                      backgroundColor: palette.surface,
+                      borderColor: palette.border,
+                      borderRadius: palette.innerRadius,
+                    },
+                  ]}
                 >
                   <View style={{ flex: 1, gap: 2 }}>
-                    <Text style={{ color: palette.text, fontSize: 16, fontWeight: "700" }}>
+                    <Text
+                      style={{
+                        color: palette.text,
+                        fontSize: 16,
+                        fontWeight: "700",
+                        fontFamily: typography.serif,
+                      }}
+                    >
                       {item.word}
                     </Text>
                     <Text style={{ color: palette.muted, fontSize: 12 }}>{item.definition}</Text>
                   </View>
                   <Pressable
+                    accessibilityRole="button"
                     style={[
                       styles.saveChip,
                       {
                         backgroundColor: saved ? palette.accentSoft : palette.surfaceAlt,
                         borderColor: saved ? palette.accent : palette.border,
+                        borderRadius: palette.innerRadius,
                       },
                     ]}
                     onPress={() => onSaveWord(item.id)}
                   >
-                    <Text style={{ color: saved ? palette.accent : palette.text, fontSize: 12, fontWeight: "700" }}>
-                      {saved ? "Salva ✓" : "+ Salvar"}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                      {saved && <AppIcon name="check" size={14} color={palette.accent} />}
+                      <Text
+                        style={{
+                          color: saved ? palette.accent : palette.text,
+                          fontSize: 12,
+                          fontWeight: "700",
+                        }}
+                      >
+                        {saved ? "Salva" : "Salvar"}
+                      </Text>
+                    </View>
                   </Pressable>
                 </View>
               );
             })}
           </ScrollView>
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)", justifyContent: "flex-end" },
-  sheet: { height: "86%", borderTopLeftRadius: 22, borderTopRightRadius: 22, borderTopWidth: 1, overflow: "hidden" },
+  sheet: { height: "86%", borderTopWidth: 1, overflow: "hidden" },
   topBar: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  title: { fontSize: 17, fontWeight: "700" },
-  closeBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  title: { fontSize: 18, fontWeight: "700" },
+  closeBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   content: { padding: 16, gap: 12, paddingBottom: 30 },
   input: {
     borderWidth: 1,
-    borderRadius: 14,
     padding: 12,
     fontSize: 14,
     minHeight: 100,
     textAlignVertical: "top",
   },
-  btn: { borderRadius: 12, paddingVertical: 12, alignItems: "center" },
+  btn: { minHeight: 44, justifyContent: "center", alignItems: "center" },
   matchCard: {
     borderWidth: 1,
-    borderRadius: 14,
     padding: 12,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  saveChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  saveChip: {
+    borderWidth: 1,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+  },
 });

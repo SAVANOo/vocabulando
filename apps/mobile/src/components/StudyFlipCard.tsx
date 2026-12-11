@@ -11,9 +11,12 @@ import {
   Vibration,
   View,
 } from "react-native";
+import Svg, { Circle as SvgCircle, Path as SvgPath, Polygon as SvgPolygon } from "react-native-svg";
+import { getActiveSeason, type SeasonId } from "@vocabulando/domain";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
-import { getThemeVisual } from "../theme/themesConfig";
+import { getThemeTint, getThemeVisual } from "../theme/themesConfig";
+import { typography } from "../theme/typography";
 import { playUiSound } from "../utils/soundEffects";
 import { speakPtBr } from "../utils/speechPtBr";
 import { AppIcon } from "./AppIcon";
@@ -24,6 +27,7 @@ interface Props {
   palette: VocabPalette;
   soundEnabled: boolean;
   isSaved: boolean;
+  season?: SeasonId | null;
   onToggleSave: () => void;
   onStudied: (dwellTimeMs: number) => void;
   onFlipTracked?: () => void;
@@ -35,6 +39,7 @@ export function StudyFlipCard({
   palette,
   soundEnabled,
   isSaved,
+  season,
   onToggleSave,
   onStudied,
   onFlipTracked,
@@ -120,7 +125,10 @@ export function StudyFlipCard({
     });
   }
 
+  const isDark = palette.mode === "night";
   const themeVis = getThemeVisual(word.theme);
+  const themeTint = getThemeTint(word.theme, isDark);
+  const activeSeason = season !== undefined ? season : getActiveSeason();
   const dragDeg = dragTilt.interpolate({ inputRange: [-120, 0, 120], outputRange: ["-18deg", "0deg", "18deg"] });
   const frontRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
   const backRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["180deg", "360deg"] });
@@ -149,8 +157,9 @@ export function StudyFlipCard({
             {
               backgroundColor: palette.surface,
               borderColor: palette.border,
-              borderTopColor: themeVis.tint,
-              borderTopWidth: 3.5,
+              borderRadius: palette.cardRadius,
+              borderTopColor: themeTint,
+              borderTopWidth: 3,
               opacity: frontOpacity,
               transform: [{ perspective: 1000 }, { rotateY: frontRotate }],
             },
@@ -165,8 +174,8 @@ export function StudyFlipCard({
           >
             <View style={styles.topRow}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <AppIcon name={themeVis.icon} size={14} color={themeVis.tint} />
-                <Text style={[styles.badge, { color: themeVis.tint }]}>
+                <AppIcon name={themeVis.icon} size={14} color={themeTint} />
+                <Text style={[styles.badge, { color: themeTint }]}>
                   {word.themeLabel ?? word.categoryLabel}
                 </Text>
               </View>
@@ -204,9 +213,11 @@ export function StudyFlipCard({
             </View>
 
             <View style={styles.centerContent}>
-              <Text style={[styles.wordTitle, { color: palette.text }]}>{word.word}</Text>
-              <Text style={[styles.ipa, { color: palette.accent }]}>
-                {word.ipa} • {word.pos}
+              <Text style={[styles.wordTitle, { color: palette.text, fontFamily: typography.serif }]}>
+                {word.word}
+              </Text>
+              <Text style={[styles.ipa, { color: palette.accent, fontFamily: typography.mono }]}>
+                {word.ipa} · {word.pos}
               </Text>
 
               <Pressable
@@ -238,8 +249,86 @@ export function StudyFlipCard({
             </View>
 
             <Text style={[styles.footerNote, { color: palette.muted }]}>
-              Toque ou deslize no card para virar ↻
+              Toque ou deslize para ver o verso
             </Text>
+
+            {activeSeason && (
+              <View
+                pointerEvents="none"
+                importantForAccessibility="no-hide-descendants"
+                style={styles.seasonalCorner}
+              >
+                <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
+                  {activeSeason === "christmas" && (
+                    <>
+                      <SvgPath
+                        d="M18 28 C14 23, 10 21, 7 22 C10 26, 14 28, 18 28 Z"
+                        fill={palette.gold}
+                        fillOpacity={0.28}
+                        stroke={palette.gold}
+                        strokeWidth={1.1}
+                      />
+                      <SvgPath
+                        d="M18 28 C22 23, 26 21, 29 22 C26 26, 22 28, 18 28 Z"
+                        fill={palette.gold}
+                        fillOpacity={0.28}
+                        stroke={palette.gold}
+                        strokeWidth={1.1}
+                      />
+                      <SvgPath
+                        d="M18 7 L19.8 13.2 L26 15 L19.8 16.8 L18 23 L16.2 16.8 L10 15 L16.2 13.2 Z"
+                        stroke={palette.gold}
+                        strokeWidth={1.3}
+                        strokeLinejoin="round"
+                        fill={palette.gold}
+                        fillOpacity={0.18}
+                      />
+                      <SvgCircle cx={18} cy={15} r={1.6} fill={palette.gold} />
+                    </>
+                  )}
+                  {activeSeason === "new-year" && (
+                    <>
+                      <SvgPath
+                        d="M20 8 L22 14 L28 16 L22 18 L20 24 L18 18 L12 16 L18 14 Z"
+                        stroke={palette.gold}
+                        strokeWidth={1.3}
+                        fill={palette.gold}
+                        fillOpacity={0.2}
+                      />
+                      <SvgPath d="M8 26 L15 20" stroke={palette.gold} strokeWidth={1.2} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "carnival" && (
+                    <>
+                      <SvgPath d="M8 14 C13 10, 18 18, 24 14" stroke={palette.gold} strokeWidth={1.4} strokeLinecap="round" />
+                      <SvgPath d="M10 21 C15 17, 20 25, 26 21" stroke={palette.accent} strokeWidth={1.4} strokeLinecap="round" />
+                      <SvgPath d="M13 27 C18 24, 23 30, 28 27" stroke={palette.danger} strokeWidth={1.3} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "easter" && (
+                    <>
+                      <SvgPath d="M14 26 C12 16, 14 10, 16 10 C18 10, 19 17, 18 26" stroke={palette.gold} strokeWidth={1.3} strokeLinecap="round" />
+                      <SvgPath d="M20 26 C19 17, 21 10, 23 10 C25 10, 26 16, 24 26" stroke={palette.gold} strokeWidth={1.3} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "junina" && (
+                    <>
+                      <SvgPath d="M6 12 Q18 17 30 12" stroke={palette.muted} strokeWidth={1.1} />
+                      <SvgPolygon points="9,14 15,15 12,21" fill={palette.danger} fillOpacity={0.75} />
+                      <SvgPolygon points="16,15 22,15 19,22" fill={palette.gold} fillOpacity={0.8} />
+                      <SvgPolygon points="23,14 29,13 26,20" fill={palette.accent} fillOpacity={0.75} />
+                    </>
+                  )}
+                  {activeSeason === "halloween" && (
+                    <SvgPath
+                      d="M21 9 A8 8 0 1 0 28 22 A6.2 6.2 0 1 1 21 9 Z"
+                      fill="#F59E0B"
+                      fillOpacity={0.85}
+                    />
+                  )}
+                </Svg>
+              </View>
+            )}
           </Pressable>
         </Animated.View>
 
@@ -258,8 +347,8 @@ export function StudyFlipCard({
         >
           <View style={styles.faceInner}>
             <Pressable style={styles.topRow} onPress={toggleFlip}>
-              <Text style={[styles.badge, { color: palette.accent }]}>CONTEXTO &amp; ORIGEM</Text>
-              <Text style={[styles.hintText, { color: palette.muted }]}>Voltar ↻</Text>
+              <Text style={[styles.badge, { color: palette.accent }]}>Contexto e origem</Text>
+              <Text style={[styles.hintText, { color: palette.muted }]}>Voltar</Text>
             </Pressable>
 
             <ScrollView
@@ -300,7 +389,7 @@ export function StudyFlipCard({
                       }}
                       style={[styles.audioChip, { backgroundColor: palette.surface, borderColor: palette.border, paddingVertical: 5, paddingHorizontal: 10 }]}
                     >
-                      <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "700" }}>
+                      <Text style={[{ color: palette.muted, fontSize: 11, fontWeight: "700" }, typography.tabularNums]}>
                         {speechRate}x
                       </Text>
                     </Pressable>
@@ -315,21 +404,21 @@ export function StudyFlipCard({
                     ]}
                   >
                     <Text style={[styles.infoLabel, { color: palette.accent }]}>
-                      NÃO CONFUNDA COM "{word.paronym.other}"
+                      Não confunda com "{word.paronym.other}"
                     </Text>
                     <Text style={[styles.infoText, { color: palette.text }]}>{word.paronym.diff}</Text>
                   </View>
                 )}
 
                 <View style={styles.infoSection}>
-                  <Text style={[styles.infoLabel, { color: palette.accent }]}>ORIGEM</Text>
+                  <Text style={[styles.infoLabel, { color: palette.accent }]}>Origem</Text>
                   <Text style={[styles.infoText, { color: palette.muted }]}>{word.etymology}</Text>
                 </View>
 
                 <EtymologyNetwork word={word.word} roots={word.roots} palette={palette} />
 
                 <View style={styles.infoSection}>
-                  <Text style={[styles.infoLabel, { color: palette.accent }]}>SINÔNIMOS</Text>
+                  <Text style={[styles.infoLabel, { color: palette.accent }]}>Sinônimos</Text>
                   {word.synonyms.map((s) => (
                     <Text key={s.word} style={[styles.infoText, { color: palette.muted }]}>
                       <Text style={{ color: palette.text, fontWeight: "700" }}>{s.word}</Text> [
@@ -357,37 +446,38 @@ export function StudyFlipCard({
 
 const styles = StyleSheet.create({
   wrapper: { gap: 12 },
-  cardStage: { height: 410, position: "relative" },
+  cardStage: { minHeight: 380, height: 400, position: "relative" },
   face: {
     position: "absolute",
     inset: 0,
     borderRadius: 24,
-    borderWidth: 1.5,
-    padding: 20,
+    borderWidth: 1,
+    padding: 16,
     backfaceVisibility: "hidden",
     shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
   },
   faceInner: { flex: 1, justifyContent: "space-between" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  badge: { fontSize: 11, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase" },
+  badge: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
   hintText: { fontSize: 12 },
   centerContent: { alignItems: "center", gap: 10, paddingHorizontal: 6 },
   wordTitle: { fontSize: 34, fontWeight: "700", textAlign: "center" },
-  ipa: { fontSize: 13, fontWeight: "600" },
-  audioChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 2 },
+  ipa: { fontSize: 13, fontWeight: "500" },
+  audioChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, marginTop: 2 },
   audioText: { fontSize: 12, fontWeight: "600" },
   definition: { fontSize: 16, lineHeight: 24, textAlign: "center", marginTop: 6 },
   footerNote: { fontSize: 11, textAlign: "center" },
+  seasonalCorner: { position: "absolute", right: 4, bottom: 2, opacity: 0.78 },
   backScroll: { gap: 12, paddingTop: 12 },
-  quoteBox: { borderLeftWidth: 3, borderRadius: 10, padding: 12 },
+  quoteBox: { borderLeftWidth: 3, borderRadius: 8, padding: 12 },
   quoteText: { fontSize: 14, fontStyle: "italic", lineHeight: 20 },
-  infoBlock: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 3 },
+  infoBlock: { borderWidth: 1, borderRadius: 8, padding: 10, gap: 3 },
   infoSection: { gap: 4 },
-  infoLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.9 },
+  infoLabel: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
   infoText: { fontSize: 13, lineHeight: 19 },
-  btnPri: { borderRadius: 14, paddingVertical: 14, alignItems: "center" },
+  btnPri: { borderRadius: 8, minHeight: 46, justifyContent: "center", alignItems: "center" },
   btnPriText: { fontSize: 14, fontWeight: "700" },
 });

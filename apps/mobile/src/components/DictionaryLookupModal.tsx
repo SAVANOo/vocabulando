@@ -1,12 +1,28 @@
-import React, { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import React, { useState } from "react";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { MOBILE_LEXICON } from "../data/mobileLexicon";
 import { queryLocalLexicon } from "../storage/localDb";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
+import { AppIcon } from "./AppIcon";
+import { BrandLogoAnimated } from "./BrandLogoAnimated";
+import { LexiconSkeleton } from "./LexiconSkeleton";
 
 function normalizeTerm(t: string): string {
   return t.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
+
+const INITIAL_SUGGESTIONS = ["serendipidade", "efêmero", "resiliência", "ubíquo"];
 
 interface LookupResult {
   word: string;
@@ -26,21 +42,30 @@ interface Props {
   onClose: () => void;
 }
 
-export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQuery, onClose }: Props) {
+export function DictionaryLookupModal({
+  visible,
+  palette,
+  apiBaseUrl,
+  initialQuery,
+  onClose,
+}: Props) {
+  const [prevInitial, setPrevInitial] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery ?? "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
 
-  useEffect(() => {
-    if (visible && initialQuery) {
+  if (initialQuery !== prevInitial) {
+    setPrevInitial(initialQuery);
+    if (initialQuery) {
       setQuery(initialQuery);
     }
-  }, [visible, initialQuery]);
+  }
 
-  async function search() {
-    const clean = query.trim();
+  async function search(overrideTerm?: string) {
+    const clean = (overrideTerm ?? query).trim();
     if (clean.length < 2) return;
+    if (overrideTerm) setQuery(overrideTerm);
     setLoading(true);
     setError(null);
 
@@ -83,12 +108,32 @@ export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQue
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={styles.backdrop}>
-        <View style={[styles.sheet, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={styles.backdrop}
+      >
+        <View
+          style={[
+            styles.sheet,
+            {
+              backgroundColor: palette.surface,
+              borderColor: palette.border,
+              borderTopLeftRadius: palette.cardRadius,
+              borderTopRightRadius: palette.cardRadius,
+            },
+          ]}
+        >
           <View style={styles.top}>
-            <Text style={[styles.title, { color: palette.text }]}>Consultar Dicionário Público</Text>
-            <Pressable onPress={onClose}>
-              <Text style={{ color: palette.muted, fontSize: 14 }}>Fechar</Text>
+            <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
+              Consultar Dicionário
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Fechar dicionário"
+              style={styles.closeBtn}
+              onPress={onClose}
+            >
+              <AppIcon name="close" size={18} color={palette.muted} />
             </Pressable>
           </View>
 
@@ -98,35 +143,86 @@ export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQue
               onChangeText={setQuery}
               placeholder="Digite uma palavra..."
               placeholderTextColor={palette.muted}
+              returnKeyType="search"
+              onSubmitEditing={() => void search()}
               style={[
                 styles.input,
-                { backgroundColor: palette.bg, borderColor: palette.border, color: palette.text },
+                {
+                  backgroundColor: palette.bg,
+                  borderColor: palette.border,
+                  borderRadius: palette.innerRadius,
+                  color: palette.text,
+                },
               ]}
             />
             <Pressable
-              style={[styles.btn, { backgroundColor: palette.accent }]}
+              accessibilityRole="button"
+              accessibilityLabel="Buscar palavra"
+              style={[styles.btn, { backgroundColor: palette.accent, borderRadius: palette.innerRadius }]}
               onPress={() => void search()}
             >
-              <Text style={{ color: palette.accentInk, fontWeight: "700" }}>
-                {loading ? "..." : "Buscar"}
-              </Text>
+              {loading ? (
+                <BrandLogoAnimated palette={palette} variant="inline" size={18} loop />
+              ) : (
+                <Text style={{ color: palette.accentInk, fontWeight: "700" }}>Buscar</Text>
+              )}
             </Pressable>
           </View>
 
+          {loading && <LexiconSkeleton palette={palette} rows={2} />}
+
           {error && <Text style={{ color: palette.danger, fontSize: 13 }}>{error}</Text>}
 
-          {result && (
+          {!loading && !result && !error && (
+            <View style={{ gap: 8 }}>
+              <Text style={{ color: palette.muted, fontSize: 12 }}>
+                Sugestões para começar sua consulta:
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+                {INITIAL_SUGGESTIONS.map((term) => (
+                  <Pressable
+                    key={term}
+                    accessibilityRole="button"
+                    style={[
+                      styles.suggestionChip,
+                      {
+                        backgroundColor: palette.surfaceAlt,
+                        borderColor: palette.border,
+                        borderRadius: palette.innerRadius,
+                      },
+                    ]}
+                    onPress={() => void search(term)}
+                  >
+                    <Text style={{ color: palette.accent, fontSize: 13, fontWeight: "600" }}>
+                      {term}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+          )}
+
+          {!loading && result && (
             <ScrollView style={{ maxHeight: 280 }} contentContainerStyle={{ gap: 8 }}>
-              <Text style={{ color: palette.text, fontSize: 20, fontWeight: "700" }}>
+              <Text
+                style={{
+                  color: palette.text,
+                  fontSize: 22,
+                  fontWeight: "700",
+                  fontFamily: typography.serif,
+                }}
+              >
                 {result.word}{" "}
-                <Text style={{ color: palette.accent, fontSize: 13 }}>{result.phoneticIpa}</Text>
+                <Text style={{ color: palette.accent, fontSize: 13, fontFamily: typography.mono }}>
+                  {result.phoneticIpa}
+                </Text>
               </Text>
               <Text style={{ color: palette.muted, fontSize: 12 }}>Fonte: {result.source}</Text>
               {result.found ? (
                 <>
                   {result.definitions.map((d, i) => (
                     <Text key={i} style={{ color: palette.text, fontSize: 14, lineHeight: 20 }}>
-                      • {d}
+                      · {d}
                     </Text>
                   ))}
                   {result.etymology ? (
@@ -148,7 +244,7 @@ export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQue
             </ScrollView>
           )}
         </View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
@@ -156,19 +252,24 @@ export function DictionaryLookupModal({ visible, palette, apiBaseUrl, initialQue
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
+    backgroundColor: "rgba(0,0,0,0.5)",
     justifyContent: "flex-end",
   },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
     borderTopWidth: 1,
-    padding: 20,
+    padding: 16,
     gap: 14,
   },
   top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  title: { fontSize: 17, fontWeight: "700" },
+  title: { fontSize: 19, fontWeight: "700" },
+  closeBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   searchRow: { flexDirection: "row", gap: 8 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  btn: { borderRadius: 12, paddingHorizontal: 16, justifyContent: "center" },
+  input: { flex: 1, borderWidth: 1, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10 },
+  btn: { minWidth: 78, minHeight: 44, paddingHorizontal: 16, alignItems: "center", justifyContent: "center" },
+  suggestionChip: {
+    borderWidth: 1,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+  },
 });

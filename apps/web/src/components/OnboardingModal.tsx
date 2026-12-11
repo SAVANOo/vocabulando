@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   DifficultyLevel,
   OnboardingPreferences,
@@ -9,6 +9,7 @@ import { apiFetch } from "../apiClient.ts";
 interface Props {
   userId: string;
   onComplete: (prefs: OnboardingPreferences) => void;
+  onClose?: () => void;
 }
 
 const TRACK_OPTIONS: Array<{ value: TrackCategory; label: string }> = [
@@ -19,13 +20,54 @@ const TRACK_OPTIONS: Array<{ value: TrackCategory; label: string }> = [
   { value: "paronimos", label: "Parônimos (Não confunda)" },
 ];
 
-export function OnboardingModal({ userId, onComplete }: Props) {
+export function OnboardingModal({ userId, onComplete, onClose }: Props) {
   const [step, setStep] = useState(1);
   const [goal, setGoal] = useState<OnboardingPreferences["goal"]>("carreira");
   const [tracks, setTracks] = useState<TrackCategory[]>(["essencial-culto", "comunicacao-executiva"]);
   const [difficulty, setDifficulty] = useState<DifficultyLevel>("intermediario");
   const [notificationHour, setNotificationHour] = useState(9);
   const [saving, setSaving] = useState(false);
+
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const dialog = dialogRef.current;
+    const focusableSelector =
+      'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    const focusables = dialog?.querySelectorAll<HTMLElement>(focusableSelector);
+    focusables?.[0]?.focus();
+
+    return () => {
+      previousFocus?.focus?.();
+    };
+  }, []);
+
+  function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (onClose) {
+        onClose();
+      }
+      return;
+    }
+    if (e.key === "Tab" && dialogRef.current) {
+      const focusableSelector =
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      const els = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(focusableSelector));
+      if (els.length === 0) return;
+      const first = els[0]!;
+      const last = els[els.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
 
   function toggleTrack(value: TrackCategory) {
     setTracks((prev) =>
@@ -62,10 +104,12 @@ export function OnboardingModal({ userId, onComplete }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
+      tabIndex={-1}
+      onKeyDown={handleDialogKeyDown}
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(0,0,0,0.78)",
+        background: "rgba(19, 22, 28, 0.72)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -73,22 +117,22 @@ export function OnboardingModal({ userId, onComplete }: Props) {
         zIndex: 50,
       }}
     >
-      <div className="word-card" style={{ maxWidth: "520px", width: "100%" }}>
+      <div ref={dialogRef} className="word-card" style={{ maxWidth: "520px", width: "100%" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <span style={{ color: "var(--accent)", fontSize: "0.8rem", fontWeight: 700 }}>
-            PASSO {step} DE 4 • SEM PAYWALL BLOQUEANTE
+          <span className="tabular-nums" style={{ color: "var(--accent)", fontSize: "0.85rem", fontWeight: 700 }}>
+            Passo {step} de 4 · Sem bloqueios
           </span>
           <button
             type="button"
             className="btn"
-            onClick={() => void finish()}
+            onClick={() => (onClose ? onClose() : void finish())}
             disabled={saving}
           >
             Pular
           </button>
         </div>
 
-        <h2 id="onboarding-title" style={{ fontFamily: "Georgia, serif", fontSize: "1.6rem" }}>
+        <h2 id="onboarding-title" style={{ fontFamily: "var(--serif)", fontSize: "1.65rem" }}>
           {step === 1 && "Qual é o seu objetivo principal?"}
           {step === 2 && "Quais trilhas mais combinam com você?"}
           {step === 3 && "Qual nível de desafio prefere?"}
@@ -156,7 +200,7 @@ export function OnboardingModal({ userId, onComplete }: Props) {
         {step === 4 && (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
             <label htmlFor="notif-hour" style={{ color: "var(--muted)", fontSize: "0.9rem" }}>
-              Horário do lembrete diário: <strong>{notificationHour}:00</strong>
+              Horário do lembrete diário: <strong className="tabular-nums">{notificationHour}:00</strong>
             </label>
             <input
               id="notif-hour"

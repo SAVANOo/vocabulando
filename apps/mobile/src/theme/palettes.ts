@@ -14,6 +14,8 @@ export interface VocabPalette {
   gold: string;
   success: string;
   danger: string;
+  cardRadius: number;
+  innerRadius: number;
 }
 
 export const PALETTES: Record<ThemeMode, VocabPalette> = {
@@ -28,9 +30,11 @@ export const PALETTES: Record<ThemeMode, VocabPalette> = {
     accent: "#246a52",
     accentSoft: "rgba(36, 106, 82, 0.12)",
     accentInk: "#ffffff",
-    gold: "#d69e4e",
+    gold: "#8A5A10",
     success: "#246a52",
-    danger: "#c95b4b",
+    danger: "#B42318",
+    cardRadius: 24,
+    innerRadius: 8,
   },
   night: {
     mode: "night",
@@ -46,5 +50,7 @@ export const PALETTES: Record<ThemeMode, VocabPalette> = {
     gold: "#e8b86d",
     success: "#67b897",
     danger: "#ff8c7a",
+    cardRadius: 24,
+    innerRadius: 8,
   },
 };

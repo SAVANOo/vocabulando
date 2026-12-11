@@ -1,8 +1,21 @@
 import React, { useState } from "react";
-import { Modal, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { WordCollection } from "../storage/localDb";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
+import { AppIcon } from "./AppIcon";
 
 interface Props {
   visible: boolean;
@@ -44,18 +57,21 @@ export function CollectionsModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1 }}
+        >
         <View style={[styles.header, { borderBottomColor: palette.border }]}>
-          <View>
-            <Text style={[styles.eyebrow, { color: palette.accent }]}>CADERNO DE VOCABULÁRIO</Text>
-            <Text style={[styles.title, { color: palette.text }]}>Coleções Personalizadas</Text>
-          </View>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
+            Coleções Personalizadas
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Fechar coleções"
-            style={[styles.closeBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+            style={styles.closeIconBtn}
             onPress={onClose}
           >
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: 12 }}>Fechar</Text>
+            <AppIcon name="close" size={18} color={palette.muted} />
           </Pressable>
         </View>
 
@@ -82,6 +98,17 @@ export function CollectionsModal({
             </View>
           </View>
 
+          {collections.length === 0 && (
+            <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
+              <Text style={{ color: palette.text, fontSize: 15, fontWeight: "700" }}>
+                Nenhuma pasta criada ainda
+              </Text>
+              <Text style={{ color: palette.muted, fontSize: 13 }}>
+                Crie sua primeira pasta acima para agrupar verbetes e montar simulados focados.
+              </Text>
+            </View>
+          )}
+
           {collections.map((col) => {
             const colWords = resolveWordsByIds(col.wordIds);
             const isExpanded = expandedId === col.id;
@@ -98,13 +125,20 @@ export function CollectionsModal({
                 >
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: palette.text, fontSize: 16, fontWeight: "700" }}>{col.name}</Text>
-                    <Text style={{ color: palette.muted, fontSize: 12 }}>
+                    <Text style={[{ color: palette.muted, fontSize: 12 }, typography.tabularNums]}>
                       {col.wordIds.length} palavra(s)
                     </Text>
                   </View>
-                  <Text style={{ color: palette.accent, fontWeight: "700", fontSize: 12 }}>
-                    {isExpanded ? "Recolher ▲" : "Abrir ▼"}
-                  </Text>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Text style={{ color: palette.accent, fontWeight: "700", fontSize: 12 }}>
+                      {isExpanded ? "Recolher" : "Abrir"}
+                    </Text>
+                    <AppIcon
+                      name={isExpanded ? "chevronUp" : "chevronDown"}
+                      size={14}
+                      color={palette.accent}
+                    />
+                  </View>
                 </Pressable>
 
                 {currentWord && (
@@ -118,11 +152,14 @@ export function CollectionsModal({
                     ]}
                     onPress={() => onToggleWordInCollection(col.id, currentWord.id)}
                   >
-                    <Text style={{ color: currentInCol ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
-                      {currentInCol
-                        ? `✓ "${currentWord.word}" nesta pasta (toque para remover)`
-                        : `+ Adicionar palavra atual ("${currentWord.word}")`}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      {currentInCol && <AppIcon name="check" size={14} color={palette.accent} />}
+                      <Text style={{ color: currentInCol ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
+                        {currentInCol
+                          ? `"${currentWord.word}" nesta pasta (toque para remover)`
+                          : `Adicionar palavra atual ("${currentWord.word}")`}
+                      </Text>
+                    </View>
                   </Pressable>
                 )}
 
@@ -153,8 +190,8 @@ export function CollectionsModal({
 
                     {savedWords.length > 0 && (
                       <View style={{ gap: 6 }}>
-                        <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "700" }}>
-                          ADICIONAR DOS FAVORITOS:
+                        <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "600" }}>
+                          Adicionar dos favoritos:
                         </Text>
                         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
                           {savedWords.slice(0, 10).map((sw) => {
@@ -171,9 +208,12 @@ export function CollectionsModal({
                                 ]}
                                 onPress={() => onToggleWordInCollection(col.id, sw.id)}
                               >
-                                <Text style={{ color: added ? palette.accent : palette.text, fontSize: 11, fontWeight: "600" }}>
-                                  {added ? `✓ ${sw.word}` : `+ ${sw.word}`}
-                                </Text>
+                                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                                  {added && <AppIcon name="check" size={12} color={palette.accent} />}
+                                  <Text style={{ color: added ? palette.accent : palette.text, fontSize: 11, fontWeight: "600" }}>
+                                    {sw.word}
+                                  </Text>
+                                </View>
                               </Pressable>
                             );
                           })}
@@ -223,6 +263,7 @@ export function CollectionsModal({
             );
           })}
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
@@ -238,22 +279,22 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  eyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
-  title: { fontSize: 19, fontWeight: "700" },
-  closeBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
+  title: { fontSize: 20, fontWeight: "700" },
+  closeIconBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  closeBtn: { borderWidth: 1, borderRadius: 8, minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 14, gap: 10 },
+  card: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 10 },
   sectionTitle: { fontSize: 14, fontWeight: "700" },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
-  primaryBtn: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 10, justifyContent: "center" },
-  chipBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8 },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 8, fontSize: 13 },
+  primaryBtn: { borderRadius: 8, minHeight: 44, paddingHorizontal: 14, justifyContent: "center" },
+  chipBtn: { borderWidth: 1, borderRadius: 8, minHeight: 44, paddingHorizontal: 10, justifyContent: "center" },
   wordRow: {
     borderWidth: 1,
-    borderRadius: 10,
+    borderRadius: 8,
     padding: 10,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
   },
-  miniChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  miniChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
 });

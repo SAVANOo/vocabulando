@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import {
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -18,6 +20,8 @@ import {
 } from "@vocabulando/domain";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
+import { AppIcon } from "./AppIcon";
 
 interface Props {
   visible: boolean;
@@ -140,18 +144,21 @@ export function DuelChallengeModal({
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1 }}
+        >
         <View style={[styles.header, { borderBottomColor: palette.border }]}>
-          <View>
-            <Text style={[styles.eyebrow, { color: palette.accent }]}>DESAFIO EM DUPLA</Text>
-            <Text style={[styles.title, { color: palette.text }]}>Duelo de 5 Palavras</Text>
-          </View>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
+            Duelo de 5 Palavras
+          </Text>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Fechar desafio"
-            style={[styles.closeBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
+            style={styles.closeIconBtn}
             onPress={onClose}
           >
-            <Text style={{ color: palette.text, fontWeight: "700", fontSize: 12 }}>Fechar</Text>
+            <AppIcon name="close" size={18} color={palette.muted} />
           </Pressable>
         </View>
 
@@ -204,8 +211,8 @@ export function DuelChallengeModal({
 
           {mode === "play" && currentWord && (
             <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>
-                PERGUNTA {stepIdx + 1} DE {duelWords.length}
+              <Text style={[{ color: palette.accent, fontSize: 12, fontWeight: "700" }, typography.tabularNums]}>
+                Pergunta {stepIdx + 1} de {duelWords.length}
               </Text>
               <Text style={{ color: palette.text, fontSize: 16, lineHeight: 23 }}>
                 {buildQuizBlank(currentWord.example, currentWord.word, currentWord.definition).prompt}
@@ -241,8 +248,8 @@ export function DuelChallengeModal({
 
           {mode === "result" && (
             <View style={[styles.card, { backgroundColor: palette.surface, borderColor: palette.border }]}>
-              <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>RESULTADO DO DUELO</Text>
-              <Text style={{ color: palette.text, fontSize: 22, fontWeight: "700" }}>
+              <Text style={{ color: palette.accent, fontSize: 13, fontWeight: "700" }}>Resultado do duelo</Text>
+              <Text style={[{ color: palette.text, fontSize: 22, fontWeight: "700", fontFamily: typography.serif }, typography.tabularNums]}>
                 Você acertou {score} de {duelWords.length}!
               </Text>
               {!isCreatorRun && activeChallenge?.challengerScore !== undefined && (
@@ -281,6 +288,7 @@ export function DuelChallengeModal({
             </View>
           )}
         </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
@@ -296,12 +304,12 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  eyebrow: { fontSize: 10, fontWeight: "700", letterSpacing: 1 },
-  title: { fontSize: 19, fontWeight: "700" },
-  closeBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
+  title: { fontSize: 20, fontWeight: "700" },
+  closeIconBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  closeBtn: { borderWidth: 1, borderRadius: 8, minHeight: 44, justifyContent: "center", paddingHorizontal: 12 },
   content: { padding: 16, gap: 14 },
-  card: { borderWidth: 1, borderRadius: 16, padding: 16, gap: 12 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
-  primaryBtn: { borderRadius: 10, paddingHorizontal: 14, paddingVertical: 12 },
-  optionBtn: { borderWidth: 1, borderRadius: 12, padding: 12 },
+  card: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 12 },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 44, paddingHorizontal: 12, paddingVertical: 10, fontSize: 13 },
+  primaryBtn: { borderRadius: 8, minHeight: 44, justifyContent: "center", paddingHorizontal: 14 },
+  optionBtn: { borderWidth: 1, borderRadius: 8, minHeight: 44, justifyContent: "center", padding: 12 },
 });
