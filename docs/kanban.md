@@ -8,7 +8,10 @@ Este arquivo é o roteiro operacional completo do projeto. Cada cartão foi queb
 
 | ID | Prioridade | Cartão | Próxima verificação |
 | :--- | :--- | :--- | :--- |
-| — | — | Nenhum cartão pendente no ciclo atual | Ciclo 12 (`C12-01` a `C12-07`) entregue e validado |
+| `FC-01` | P0 | **Design System & Docs Visuais (`design-preview.html`, `style-guide.md`)** | Tokens WCAG AA Dia/Noite, 8 temas `tintDay`/`tintNight`, raios concêntricos e I4 |
+| `FC-02` | P0 | **Mobile Craft (`palettes`, `themesConfig`, `typography`, `BrandLogoAnimated`, `AppIcon`, `StudyFlipCard`, `LearningPath`, `App` & Modais)** | Zero warnings `oxlint`, zero dingbats Unicode, `StatusBar` Dia/Noite, alvos >= 44px |
+| `FC-03` | P0 | **Web Craft (`tokens.css`, `BrandLogoI4`, `WordCard`, `OnboardingModal`, `App`)** | Tema Sálvia & Papel + Noturno Suave, zero vazamento de IDs, foco/Escape |
+| `FC-04` | P0 | **Verificação E2E + Acessibilidade (`@axe-core/playwright` + screenshots)** | 0 violações WCAG AA em 1440x900 e 375x812 (Dia e Noite) |
 
 ---
 

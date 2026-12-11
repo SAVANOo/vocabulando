@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="day">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vocabulando — Design Preview Unificado (Caderno Lexicográfico Tátil)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root,
+    [data-theme="day"] {
+      --bg: #f6f3ec;
+      --surface: #ffffff;
+      --surface-alt: #ede8dd;
+      --border: #dfd8ca;
+      --text: #1c1b18;
+      --muted: #656056;
+      --accent: #246a52;
+      --accent-soft: rgba(36, 106, 82, 0.12);
+      --accent-ink: #ffffff;
+      --gold: #8a5a10;
+      --gold-soft: rgba(138, 90, 16, 0.12);
+      --danger: #b42318;
+      --shadow: 0 12px 32px rgba(28, 27, 24, 0.06);
+      --card-r: 24px;
+      --pad: 16px;
+      --inner-r: 8px;
+      --serif: 'Newsreader', Georgia, serif;
+      --sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    [data-theme="night"] {
+      --bg: #13161c;
+      --surface: #1b1f28;
+      --surface-alt: #232834;
+      --border: #2f3545;
+      --text: #efede8;
+      --muted: #9ea5b3;
+      --accent: #67b897;
+      --accent-soft: rgba(103, 184, 151, 0.14);
+      --accent-ink: #0e1914;
+      --gold: #e8b86d;
+      --gold-soft: rgba(232, 184, 109, 0.14);
+      --danger: #ff8c7a;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-title {
+      font-family: var(--serif);
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-sub {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--inner-r);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .section {
+      margin-bottom: 36px;
+    }
+
+    .section-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .section-title {
+      font-family: var(--serif);
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .section-note {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--card-r);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .stage {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      min-height: 210px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* I4 SVG Animations */
+    .i4-cover { transform-origin: 95px 110px; animation: coverPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .i4-pl { transform-origin: 95px 106px; animation: openL 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+    .i4-pr { transform-origin: 95px 106px; animation: openR 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+    .i4-rib { transform-origin: 95px 24px; animation: ribDrop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.38s both; }
+    .i4-v1 { stroke-dasharray: 95; stroke-dashoffset: 95; animation: drawV 0.38s ease 0.52s forwards; }
+    .i4-v2 { stroke-dasharray: 95; stroke-dashoffset: 95; animation: drawV 0.38s ease 0.82s forwards; }
+    .i4-dot { opacity: 0; animation: dotPop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) 1.12s forwards; }
+    .i4-spark { opacity: 0; transform-origin: 124px 27px; animation: sparkPulse 0.7s ease 1.15s forwards; }
+
+    @keyframes coverPop { from { opacity: 0; transform: translateY(12px) scale(0.88); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes openL { from { opacity: 0; transform: rotate(14deg) scaleX(0.6); } to { opacity: 1; transform: rotate(0deg) scaleX(1); } }
+    @keyframes openR { from { opacity: 0; transform: rotate(-14deg) scaleX(0.6); } to { opacity: 1; transform: rotate(0deg) scaleX(1); } }
+    @keyframes ribDrop { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: scaleY(1); } }
+    @keyframes drawV { to { stroke-dashoffset: 0; } }
+    @keyframes dotPop { from { opacity: 0; transform: scale(0.2); } to { opacity: 1; transform: scale(1); } }
+    @keyframes sparkPulse { 0% { opacity: 0; transform: scale(0.5); } 45% { opacity: 0.7; transform: scale(1.3); } 100% { opacity: 0; transform: scale(1.65); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      .i4-cover, .i4-pl, .i4-pr, .i4-rib, .i4-v1, .i4-v2, .i4-dot, .i4-spark {
+        animation: none !important;
+        opacity: 1 !important;
+        stroke-dashoffset: 0 !important;
+        transform: none !important;
+      }
+      .i4-spark { opacity: 0 !important; }
+    }
+
+    /* Ficha-verbete */
+    .verbete-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--card-r);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .verbete-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .theme-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: var(--inner-r);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .lemma {
+      font-family: var(--serif);
+      font-size: clamp(2rem, 3.2vw, 2.75rem);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .ipa {
+      font-family: var(--mono);
+      font-size: 0.92rem;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border: none;
+      border-radius: var(--inner-r);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    .quote-box {
+      border-left: 3px solid var(--accent);
+      padding: 10px 14px;
+      background: var(--bg);
+      border-radius: 0 var(--inner-r) var(--inner-r) 0;
+      font-family: var(--serif);
+      font-style: italic;
+      font-size: 1.05rem;
+      margin-top: 12px;
+    }
+
+    /* Capítulos editoriais */
+    .chapter-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .chapter-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--bg);
+    }
+
+    .chapter-num {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.85rem;
+      color: var(--accent);
+      font-weight: 600;
+      min-width: 56px;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Swatches */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .swatch {
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .swatch-bar {
+      height: 28px;
+      border-radius: var(--inner-r);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .radius-demo {
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 16px;
+      background: var(--surface-alt);
+    }
+
+    .radius-inner {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--surface);
+      font-size: 0.9rem;
+    }
+
+    @media (max-width: 860px) {
+      .grid-2, .swatch-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <svg width="42" height="30" viewBox="0 0 190 132" fill="none" aria-hidden="true">
+          <rect x="24" y="24" width="142" height="88" rx="9" fill="var(--accent)" />
+          <path d="M95 106 L31 98 L31 30 L95 38 Z" fill="var(--surface-alt)" stroke="var(--border)" />
+          <path d="M95 106 L159 98 L159 30 L95 38 Z" fill="var(--surface-alt)" stroke="var(--border)" />
+          <path d="M95 106 L38 92 L38 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+          <path d="M95 106 L152 92 L152 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+          <polygon points="134,104 146,104 146,125 140,118 134,125" fill="var(--gold)" />
+          <path d="M67 35 L95 89" stroke="var(--accent)" stroke-width="8.5" stroke-linecap="round" />
+          <path d="M95 89 L124 39" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity="0.75" />
+          <circle cx="124" cy="27" r="4.5" fill="var(--gold)" />
+        </svg>
+        <div>
+          <div class="brand-title">Vocabulando</div>
+          <div class="brand-sub">Caderno Lexicográfico Tátil — Design Preview Unificado</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" id="themeToggle" type="button" onclick="toggleTheme()">Modo Noite</button>
+        <button class="btn primary" type="button" onclick="replayI4()">Rever selo I4</button>
+      </div>
+    </header>
+
+    <!-- 1. Palco I4 -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="section-title">1. Símbolo Oficial I4 (Splash & Compacto)</h2>
+        <span class="section-note">stroke-dashoffset caligráfico + respeito a prefers-reduced-motion</span>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="stage" id="stageSplash">
+            <svg width="190" height="132" viewBox="0 0 190 132" fill="none" aria-label="Símbolo I4 Vocabulando">
+              <rect class="i4-cover" x="24" y="24" width="142" height="88" rx="9" fill="var(--accent)" />
+              <path class="i4-pl" d="M95 106 L31 98 L31 30 L95 38 Z" fill="var(--surface-alt)" stroke="var(--border)" />
+              <path class="i4-pr" d="M95 106 L159 98 L159 30 L95 38 Z" fill="var(--surface-alt)" stroke="var(--border)" />
+              <g class="i4-pl">
+                <path d="M95 106 L38 92 L38 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+                <line x1="48" y1="43" x2="82" y2="48" stroke="var(--border)" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="48" y1="56" x2="78" y2="60" stroke="var(--border)" stroke-width="2.5" stroke-linecap="round" />
+              </g>
+              <g class="i4-pr">
+                <path d="M95 106 L152 92 L152 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+                <line x1="108" y1="48" x2="142" y2="43" stroke="var(--border)" stroke-width="2.5" stroke-linecap="round" />
+                <line x1="112" y1="60" x2="142" y2="56" stroke="var(--border)" stroke-width="2.5" stroke-linecap="round" />
+              </g>
+              <polygon class="i4-rib" points="134,104 146,104 146,125 140,118 134,125" fill="var(--gold)" />
+              <path class="i4-v1" d="M67 35 L95 89" stroke="var(--accent)" stroke-width="8.5" stroke-linecap="round" />
+              <path class="i4-v2" d="M95 89 L124 39" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity="0.75" />
+              <circle class="i4-spark" cx="124" cy="27" r="10" stroke="var(--gold)" stroke-width="2" />
+              <circle class="i4-dot" cx="124" cy="27" r="4.5" fill="var(--gold)" />
+            </svg>
+            <div style="font-family:var(--serif); font-size:1.15rem; color:var(--accent); font-weight:600;">Vocabulando</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="stage">
+            <div style="display:flex; align-items:center; gap:14px; padding:12px 18px; background:var(--surface); border:1px solid var(--border); border-radius:16px;">
+              <svg width="34" height="24" viewBox="0 0 190 132" fill="none" aria-hidden="true">
+                <rect x="24" y="24" width="142" height="88" rx="9" fill="var(--accent)" />
+                <path d="M95 106 L38 92 L38 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+                <path d="M95 106 L152 92 L152 24 L95 36 Z" fill="var(--surface)" stroke="var(--border)" />
+                <path d="M67 35 L95 89" stroke="var(--accent)" stroke-width="10" stroke-linecap="round" />
+                <path d="M95 89 L124 39" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" opacity="0.75" />
+                <circle cx="124" cy="27" r="6" fill="var(--gold)" />
+              </svg>
+              <span style="font-family:var(--serif); font-weight:600;">Consultando o acervo…</span>
+            </div>
+            <p class="section-note" style="text-align:center; max-width:340px;">
+              Versão compacta (<code>variant="inline"</code>) para cabeçalho e estados de carregamento no Web e Mobile.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Ficha-verbete & Capítulos -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="section-title">2. Ficha-Verbete & Capítulos Editoriais</h2>
+        <span class="section-note">Newsreader no lema · JetBrains Mono no IPA · Raios concêntricos 24 / 16 / 8</span>
+      </div>
+      <div class="grid-2">
+        <article class="verbete-card">
+          <div class="verbete-top">
+            <span class="theme-pill">Uso Geral · Substantivo</span>
+            <span class="tabular" style="font-size:0.85rem; color:var(--muted);">Verbete 04 / 25</span>
+          </div>
+          <h3 class="lemma">serendipidade</h3>
+          <div class="ipa">/se.ɾẽ.di.piˈda.dʒi/ · registro culto</div>
+          <div class="tabs" role="tablist">
+            <button class="tab-btn active" type="button" onclick="switchTab(this, 'def')">Verbete</button>
+            <button class="tab-btn" type="button" onclick="switchTab(this, 'etym')">Etimologia & Uso</button>
+            <button class="tab-btn" type="button" onclick="switchTab(this, 'quiz')">Praticar</button>
+          </div>
+          <div id="tab-def">
+            <p>Faculdade ou ocorrência feliz de descobrir algo valioso por acaso enquanto se procurava outra coisa.</p>
+            <blockquote class="quote-box">“Encontrar aquele manuscrito raro na estante foi pura serendipidade.”</blockquote>
+          </div>
+          <div id="tab-etym" style="display:none;">
+            <p>Do inglês <em>serendipity</em> (1754), cunhado por Horace Walpole a partir do conto persa <em>Os Três Príncipes de Serendip</em>.</p>
+            <p style="margin-top:8px; color:var(--muted); font-size:0.9rem;">Sinônimos próximos: feliz acaso, achado fortuito.</p>
+          </div>
+          <div id="tab-quiz" style="display:none;">
+            <p style="margin-bottom:10px;">Complete a frase: “A descoberta nasceu de um momento de _______.”</p>
+            <button class="btn primary" type="button">serendipidade</button>
+          </div>
+        </article>
+
+        <div class="card">
+          <h3 style="font-family:var(--serif); font-size:1.25rem; margin-bottom:12px;">Capítulos de Estudo</h3>
+          <div class="chapter-list">
+            <div class="chapter-row">
+              <div>
+                <div class="chapter-num">Cap. 01</div>
+                <strong>Precisão no Cotidiano</strong>
+                <div class="section-note">12 de 12 verbetes dominados</div>
+              </div>
+              <span class="theme-pill tabular">100%</span>
+            </div>
+            <div class="chapter-row">
+              <div>
+                <div class="chapter-num">Cap. 02</div>
+                <strong>Nuances de Registro</strong>
+                <div class="section-note">7 de 12 verbetes em revisão</div>
+              </div>
+              <span class="theme-pill tabular" style="background:var(--gold-soft); color:var(--gold);">Em curso</span>
+            </div>
+            <div class="radius-demo">
+              <div style="font-size:0.82rem; color:var(--muted); margin-bottom:8px;">
+                Geometria Concêntrica: Card <code>24px</code> − Respiro <code>16px</code> = Interno <code>8px</code>
+              </div>
+              <div class="radius-inner">
+                Elemento interno com <code>border-radius: 8px</code> alinhado ao fio externo.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 8 Temas -->
+    <section class="section">
+      <div class="section-head">
+        <h2 class="section-title">3. Os 8 Temas Calibrados (WCAG AA Dia & Noite)</h2>
+        <span class="section-note">Roxo substituído por Azul-Ardósia (#2E5A78 / #7BA7C7) em Escola & Estudo</span>
+      </div>
+      <div class="swatch-grid">
+        <div class="swatch"><strong>Cinema & Arte</strong><div class="swatch-bar" style="background:#8F4A28;">Dia #8F4A28</div><div class="swatch-bar" style="background:#E09B76; color:#13161C;">Noite #E09B76</div></div>
+        <div class="swatch"><strong>Escola & Estudo</strong><div class="swatch-bar" style="background:#2E5A78;">Dia #2E5A78</div><div class="swatch-bar" style="background:#7BA7C7; color:#13161C;">Noite #7BA7C7</div></div>
+        <div class="swatch"><strong>Férias & Praia</strong><div class="swatch-bar" style="background:#1F5F8B;">Dia #1F5F8B</div><div class="swatch-bar" style="background:#6FB6E8; color:#13161C;">Noite #6FB6E8</div></div>
+        <div class="swatch"><strong>Trabalho & Negócios</strong><div class="swatch-bar" style="background:#285E61;">Dia #285E61</div><div class="swatch-bar" style="background:#76C1C4; color:#13161C;">Noite #76C1C4</div></div>
+        <div class="swatch"><strong>Tecnologia & Digital</strong><div class="swatch-bar" style="background:#365372;">Dia #365372</div><div class="swatch-bar" style="background:#86ADDA; color:#13161C;">Noite #86ADDA</div></div>
+        <div class="swatch"><strong>Saúde & Bem-estar</strong><div class="swatch-bar" style="background:#246A52;">Dia #246A52</div><div class="swatch-bar" style="background:#67B897; color:#13161C;">Noite #67B897</div></div>
+        <div class="swatch"><strong>Gastronomia & Casa</strong><div class="swatch-bar" style="background:#8A5A10;">Dia #8A5A10</div><div class="swatch-bar" style="background:#E2B05B; color:#13161C;">Noite #E2B05B</div></div>
+        <div class="swatch"><strong>Uso Geral</strong><div class="swatch-bar" style="background:#246A52;">Dia #246A52</div><div class="swatch-bar" style="background:#67B897; color:#13161C;">Noite #67B897</div></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'night' ? 'day' : 'night';
+      html.setAttribute('data-theme', next);
+      document.getElementById('themeToggle').textContent = next === 'night' ? 'Modo Dia' : 'Modo Noite';
+    }
+
+    function replayI4() {
+      const stage = document.getElementById('stageSplash');
+      const markup = stage.innerHTML;
+      stage.innerHTML = '';
+      requestAnimationFrame(() => { stage.innerHTML = markup; });
+    }
+
+    function switchTab(btn, id) {
+      btn.parentElement.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['def', 'etym', 'quiz'].forEach((k) => {
+        document.getElementById('tab-' + k).style.display = k === id ? 'block' : 'none';
+      });
+    }
+  </script>
+</body>
+</html>
