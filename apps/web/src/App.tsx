@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Flame, Moon, Plus, Shield, Sun, Trash2, UserCheck } from "lucide-react";
 import type {
   LanguageCode,
@@ -59,6 +59,7 @@ export function App() {
   const [feedLoading, setFeedLoading] = useState(false);
   const [dictLoading, setDictLoading] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const onboardingDismissedRef = useRef(false);
   const [tab, setTab] = useState<Tab>("feed");
   const [lang, setLang] = useState<LanguageCode>("pt-BR");
   const [category, setCategory] = useState<TrackCategory | "">("");
@@ -116,7 +117,7 @@ export function App() {
       setMe(meData);
       setCollections(colsData.collections);
       setDueItems(dueData.due);
-      if (Object.keys(meData.preferences ?? {}).length === 0) {
+      if (Object.keys(meData.preferences ?? {}).length === 0 && !onboardingDismissedRef.current) {
         setShowOnboarding(true);
       }
     } catch (err) {
@@ -373,8 +374,12 @@ export function App() {
       {showOnboarding && (
         <OnboardingModal
           userId={authToken}
-          onClose={() => setShowOnboarding(false)}
+          onClose={() => {
+            onboardingDismissedRef.current = true;
+            setShowOnboarding(false);
+          }}
           onComplete={() => {
+            onboardingDismissedRef.current = true;
             setShowOnboarding(false);
             void refreshProfile(authToken);
           }}
@@ -688,9 +693,15 @@ export function App() {
               Cole um parágrafo ou e-mail e receba sugestões de substituição por registro sem perder naturalidade.
             </p>
             <div className="word-card">
-              <textarea rows={4} value={draftText} onChange={(e) => setDraftText(e.target.value)} />
+              <textarea
+                aria-label="Texto para refinar"
+                rows={4}
+                value={draftText}
+                onChange={(e) => setDraftText(e.target.value)}
+              />
               <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
                 <select
+                  aria-label="Registro linguístico de destino"
                   value={targetRegister}
                   onChange={(e) => setTargetRegister(e.target.value as RegisterLevel)}
                   style={{ maxWidth: "220px" }}

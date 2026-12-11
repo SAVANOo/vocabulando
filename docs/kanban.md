@@ -8,10 +8,18 @@ Este arquivo é o roteiro operacional completo do projeto. Cada cartão foi queb
 
 | ID | Prioridade | Cartão | Próxima verificação |
 | :--- | :--- | :--- | :--- |
+| — | — | Nenhum cartão pendente no ciclo atual | Frontend Craft & Anti-AI-Slop (`FC-01` a `FC-04`) + Natal sazonal entregues e validados |
+
+---
+
+## Ciclo 13 — Frontend Craft & Anti-AI-Slop + Sazonal de Natal (Concluído)
+
+| ID | Prioridade | Cartão | Resultado esperado / Critério de verificação |
+| :--- | :--- | :--- | :--- |
 | `FC-01` | P0 | **Design System & Docs Visuais (`design-preview.html`, `style-guide.md`)** | Tokens WCAG AA Dia/Noite, 8 temas `tintDay`/`tintNight`, raios concêntricos e I4 |
 | `FC-02` | P0 | **Mobile Craft (`palettes`, `themesConfig`, `typography`, `BrandLogoAnimated`, `AppIcon`, `StudyFlipCard`, `LearningPath`, `App` & Modais)** | Zero warnings `oxlint`, zero dingbats Unicode, `StatusBar` Dia/Noite, alvos >= 44px |
 | `FC-03` | P0 | **Web Craft (`tokens.css`, `BrandLogoI4`, `WordCard`, `OnboardingModal`, `App`)** | Tema Sálvia & Papel + Noturno Suave, zero vazamento de IDs, foco/Escape |
-| `FC-04` | P0 | **Verificação E2E + Acessibilidade (`@axe-core/playwright` + screenshots)** | 0 violações WCAG AA em 1440x900 e 375x812 (Dia e Noite) |
+| `FC-04` | P0 | **Verificação E2E + Acessibilidade (`@axe-core/playwright` + screenshots) & Natal Sazonal** | 0 violações WCAG AA em 1440x900 e 375x812 (Dia e Noite) + `isChristmasSeason` (1 Dez – 6 Jan) |
 
 ---
 

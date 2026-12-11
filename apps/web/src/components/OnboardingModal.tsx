@@ -39,37 +39,35 @@ export function OnboardingModal({ userId, onComplete, onClose }: Props) {
     const focusables = dialog?.querySelectorAll<HTMLElement>(focusableSelector);
     focusables?.[0]?.focus();
 
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (onClose) {
-          onClose();
-        } else {
-          void finish();
-        }
-        return;
-      }
-      if (e.key === "Tab" && dialog) {
-        const els = Array.from(dialog.querySelectorAll<HTMLElement>(focusableSelector));
-        if (els.length === 0) return;
-        const first = els[0]!;
-        const last = els[els.length - 1]!;
-        if (e.shiftKey && document.activeElement === first) {
-          e.preventDefault();
-          last.focus();
-        } else if (!e.shiftKey && document.activeElement === last) {
-          e.preventDefault();
-          first.focus();
-        }
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("keydown", handleKeyDown);
       previousFocus?.focus?.();
     };
-  });
+  }, []);
+
+  function handleDialogKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (onClose) {
+        onClose();
+      }
+      return;
+    }
+    if (e.key === "Tab" && dialogRef.current) {
+      const focusableSelector =
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+      const els = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(focusableSelector));
+      if (els.length === 0) return;
+      const first = els[0]!;
+      const last = els[els.length - 1]!;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  }
 
   function toggleTrack(value: TrackCategory) {
     setTracks((prev) =>
@@ -106,6 +104,8 @@ export function OnboardingModal({ userId, onComplete, onClose }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
+      tabIndex={-1}
+      onKeyDown={handleDialogKeyDown}
       style={{
         position: "fixed",
         inset: 0,
