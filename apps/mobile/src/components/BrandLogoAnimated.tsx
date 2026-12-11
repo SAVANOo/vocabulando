@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing } from "react-native";
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from "react-native-svg";
-import { isChristmasSeason } from "@vocabulando/domain";
+import { getActiveSeason, type SeasonId } from "@vocabulando/domain";
 import type { VocabPalette } from "../theme/palettes";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -13,6 +13,7 @@ interface BrandLogoAnimatedProps {
   variant?: "splash" | "inline";
   size?: number;
   loop?: boolean;
+  season?: SeasonId | null;
   showSeasonal?: boolean;
   onDone?: () => void;
 }
@@ -27,13 +28,16 @@ export function BrandLogoAnimated({
   variant = "splash",
   size,
   loop = false,
+  season,
   showSeasonal,
   onDone,
 }: BrandLogoAnimatedProps) {
   const isInline = variant === "inline";
   const width = size ?? (isInline ? 28 : 210);
   const height = Math.round(width * (132 / 190));
-  const seasonalEnabled = (showSeasonal ?? isChristmasSeason()) && (!isInline || width >= 28);
+  const resolvedSeason = season !== undefined ? season : getActiveSeason();
+  const activeSeason: SeasonId | null =
+    showSeasonal === false || (isInline && width < 28) ? null : resolvedSeason;
 
   const [reduceMotion, setReduceMotion] = useState(false);
   const [coverScale] = useState(() => new Animated.Value(isInline ? 1 : 0.86));
@@ -332,15 +336,82 @@ export function BrandLogoAnimated({
           origin="124, 27"
         />
 
-        {seasonalEnabled && (
+        {activeSeason === "christmas" && (
           <G>
             {/* Gorro Natalino Editorial (vermelho-vinho + barra papel creme) */}
-            <Path
-              d="M34 26 C38 8, 56 4, 68 15 L63 26 Z"
-              fill="#B42318"
-            />
+            <Path d="M34 26 C38 8, 56 4, 68 15 L63 26 Z" fill="#B42318" />
             <Rect x={31} y={23} width={36} height={6} rx={3} fill="#F6F3EC" stroke={palette.border} strokeWidth={1} />
             <Circle cx={69} cy={15} r={3.5} fill="#F6F3EC" stroke={palette.border} strokeWidth={1} />
+          </G>
+        )}
+
+        {activeSeason === "new-year" && (
+          <G>
+            {/* Estrela-cometa / Sparkburst champagne + marfim */}
+            <Path d="M148 16 L151 23 L158 26 L151 29 L148 36 L145 29 L138 26 L145 23 Z" fill="#E8B86D" />
+            <Path d="M132 16 C137 19, 141 21, 145 24" stroke="#F6F3EC" strokeWidth={1.6} strokeLinecap="round" />
+            <Line x1={164} y1={14} x2={164} y2={22} stroke="#E8B86D" strokeWidth={1.5} strokeLinecap="round" />
+            <Line x1={160} y1={18} x2={168} y2={18} stroke="#E8B86D" strokeWidth={1.5} strokeLinecap="round" />
+          </G>
+        )}
+
+        {activeSeason === "carnival" && (
+          <G>
+            {/* Máscara geométrica minimalista + 3 serpentinas vetoriais finas */}
+            <Path
+              d="M35 20 C40 13, 47 13, 51 18 C55 13, 62 13, 67 20 C63 25, 56 24, 51 21 C46 24, 39 25, 35 20 Z"
+              fill={palette.gold}
+              fillOpacity={0.25}
+              stroke={palette.gold}
+              strokeWidth={1.6}
+            />
+            <Path d="M142 14 C147 11, 150 18, 155 15" stroke={palette.accent} strokeWidth={1.6} strokeLinecap="round" />
+            <Path d="M146 21 C151 18, 155 25, 160 22" stroke={palette.gold} strokeWidth={1.6} strokeLinecap="round" />
+            <Path d="M150 28 C155 25, 159 31, 164 28" stroke="#B42318" strokeWidth={1.5} strokeLinecap="round" />
+          </G>
+        )}
+
+        {activeSeason === "easter" && (
+          <G>
+            {/* Orelhas geométricas minimalistas em traço fino */}
+            <Path
+              d="M44 26 C42 12, 46 6, 49 6 C52 6, 54 14, 52 26"
+              stroke={palette.gold}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              fill={palette.surface}
+            />
+            <Path
+              d="M56 26 C55 14, 58 6, 61 6 C64 6, 67 12, 65 26"
+              stroke={palette.gold}
+              strokeWidth={1.8}
+              strokeLinecap="round"
+              fill={palette.surface}
+            />
+          </G>
+        )}
+
+        {activeSeason === "junina" && (
+          <G>
+            {/* Filete minimalista de bandeirinhas geométricas */}
+            <Path d="M30 16 Q95 25 160 16" stroke={palette.muted} strokeWidth={1.2} fill="none" />
+            <Polygon points="44,18 52,19 48,26" fill="#B42318" />
+            <Polygon points="68,20 76,21 72,28" fill={palette.gold} />
+            <Polygon points="114,21 122,20 118,28" fill={palette.accent} />
+            <Polygon points="138,19 146,18 142,26" fill={palette.gold} />
+          </G>
+        )}
+
+        {activeSeason === "halloween" && (
+          <G>
+            {/* Chapéu pontudo geométrico grafite com fivela âmbar + meia-lua */}
+            <Path d="M30 25 L66 25" stroke="#232834" strokeWidth={3} strokeLinecap="round" />
+            <Polygon points="38,24 49,5 59,24" fill="#232834" />
+            <Rect x={42} y={20} width={13} height={4} fill="#F59E0B" />
+            <Path
+              d="M153 13 A7 7 0 1 0 161 23 A5.5 5.5 0 1 1 153 13 Z"
+              fill="#F59E0B"
+            />
           </G>
         )}
       </Svg>

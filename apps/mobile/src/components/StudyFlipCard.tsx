@@ -11,8 +11,8 @@ import {
   Vibration,
   View,
 } from "react-native";
-import Svg, { Circle as SvgCircle, Path as SvgPath } from "react-native-svg";
-import { isChristmasSeason } from "@vocabulando/domain";
+import Svg, { Circle as SvgCircle, Path as SvgPath, Polygon as SvgPolygon } from "react-native-svg";
+import { getActiveSeason, type SeasonId } from "@vocabulando/domain";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
 import { getThemeTint, getThemeVisual } from "../theme/themesConfig";
@@ -27,6 +27,7 @@ interface Props {
   palette: VocabPalette;
   soundEnabled: boolean;
   isSaved: boolean;
+  season?: SeasonId | null;
   onToggleSave: () => void;
   onStudied: (dwellTimeMs: number) => void;
   onFlipTracked?: () => void;
@@ -38,6 +39,7 @@ export function StudyFlipCard({
   palette,
   soundEnabled,
   isSaved,
+  season,
   onToggleSave,
   onStudied,
   onFlipTracked,
@@ -126,7 +128,7 @@ export function StudyFlipCard({
   const isDark = palette.mode === "night";
   const themeVis = getThemeVisual(word.theme);
   const themeTint = getThemeTint(word.theme, isDark);
-  const christmasActive = isChristmasSeason();
+  const activeSeason = season !== undefined ? season : getActiveSeason();
   const dragDeg = dragTilt.interpolate({ inputRange: [-120, 0, 120], outputRange: ["-18deg", "0deg", "18deg"] });
   const frontRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
   const backRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["180deg", "360deg"] });
@@ -250,38 +252,80 @@ export function StudyFlipCard({
               Toque ou deslize para ver o verso
             </Text>
 
-            {christmasActive && (
+            {activeSeason && (
               <View
                 pointerEvents="none"
                 importantForAccessibility="no-hide-descendants"
                 style={styles.seasonalCorner}
               >
                 <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
-                  {/* Folhinhas geométricas sutis de azevinho/pinheiro */}
-                  <SvgPath
-                    d="M18 28 C14 23, 10 21, 7 22 C10 26, 14 28, 18 28 Z"
-                    fill={palette.gold}
-                    fillOpacity={0.28}
-                    stroke={palette.gold}
-                    strokeWidth={1.1}
-                  />
-                  <SvgPath
-                    d="M18 28 C22 23, 26 21, 29 22 C26 26, 22 28, 18 28 Z"
-                    fill={palette.gold}
-                    fillOpacity={0.28}
-                    stroke={palette.gold}
-                    strokeWidth={1.1}
-                  />
-                  {/* Estrela de 8 pontas minimalista */}
-                  <SvgPath
-                    d="M18 7 L19.8 13.2 L26 15 L19.8 16.8 L18 23 L16.2 16.8 L10 15 L16.2 13.2 Z"
-                    stroke={palette.gold}
-                    strokeWidth={1.3}
-                    strokeLinejoin="round"
-                    fill={palette.gold}
-                    fillOpacity={0.18}
-                  />
-                  <SvgCircle cx={18} cy={15} r={1.6} fill={palette.gold} />
+                  {activeSeason === "christmas" && (
+                    <>
+                      <SvgPath
+                        d="M18 28 C14 23, 10 21, 7 22 C10 26, 14 28, 18 28 Z"
+                        fill={palette.gold}
+                        fillOpacity={0.28}
+                        stroke={palette.gold}
+                        strokeWidth={1.1}
+                      />
+                      <SvgPath
+                        d="M18 28 C22 23, 26 21, 29 22 C26 26, 22 28, 18 28 Z"
+                        fill={palette.gold}
+                        fillOpacity={0.28}
+                        stroke={palette.gold}
+                        strokeWidth={1.1}
+                      />
+                      <SvgPath
+                        d="M18 7 L19.8 13.2 L26 15 L19.8 16.8 L18 23 L16.2 16.8 L10 15 L16.2 13.2 Z"
+                        stroke={palette.gold}
+                        strokeWidth={1.3}
+                        strokeLinejoin="round"
+                        fill={palette.gold}
+                        fillOpacity={0.18}
+                      />
+                      <SvgCircle cx={18} cy={15} r={1.6} fill={palette.gold} />
+                    </>
+                  )}
+                  {activeSeason === "new-year" && (
+                    <>
+                      <SvgPath
+                        d="M20 8 L22 14 L28 16 L22 18 L20 24 L18 18 L12 16 L18 14 Z"
+                        stroke={palette.gold}
+                        strokeWidth={1.3}
+                        fill={palette.gold}
+                        fillOpacity={0.2}
+                      />
+                      <SvgPath d="M8 26 L15 20" stroke={palette.gold} strokeWidth={1.2} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "carnival" && (
+                    <>
+                      <SvgPath d="M8 14 C13 10, 18 18, 24 14" stroke={palette.gold} strokeWidth={1.4} strokeLinecap="round" />
+                      <SvgPath d="M10 21 C15 17, 20 25, 26 21" stroke={palette.accent} strokeWidth={1.4} strokeLinecap="round" />
+                      <SvgPath d="M13 27 C18 24, 23 30, 28 27" stroke={palette.danger} strokeWidth={1.3} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "easter" && (
+                    <>
+                      <SvgPath d="M14 26 C12 16, 14 10, 16 10 C18 10, 19 17, 18 26" stroke={palette.gold} strokeWidth={1.3} strokeLinecap="round" />
+                      <SvgPath d="M20 26 C19 17, 21 10, 23 10 C25 10, 26 16, 24 26" stroke={palette.gold} strokeWidth={1.3} strokeLinecap="round" />
+                    </>
+                  )}
+                  {activeSeason === "junina" && (
+                    <>
+                      <SvgPath d="M6 12 Q18 17 30 12" stroke={palette.muted} strokeWidth={1.1} />
+                      <SvgPolygon points="9,14 15,15 12,21" fill={palette.danger} fillOpacity={0.75} />
+                      <SvgPolygon points="16,15 22,15 19,22" fill={palette.gold} fillOpacity={0.8} />
+                      <SvgPolygon points="23,14 29,13 26,20" fill={palette.accent} fillOpacity={0.75} />
+                    </>
+                  )}
+                  {activeSeason === "halloween" && (
+                    <SvgPath
+                      d="M21 9 A8 8 0 1 0 28 22 A6.2 6.2 0 1 1 21 9 Z"
+                      fill="#F59E0B"
+                      fillOpacity={0.85}
+                    />
+                  )}
                 </Svg>
               </View>
             )}

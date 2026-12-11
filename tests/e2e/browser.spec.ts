@@ -91,7 +91,7 @@ test("Fluxo completo no navegador + Auditoria WCAG AA (@axe-core) em 1440x900 e 
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "web-feed-night-375.png"), fullPage: false });
 });
 
-test("Design Preview unificado (docs/design-preview.html) — Dia, Noite e Natal", async ({ page }) => {
+test("Design Preview unificado (docs/design-preview.html) — Dia, Noite e 6 Datas Sazonais", async ({ page }) => {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
   const previewPath = path.resolve(process.cwd(), "docs", "design-preview.html");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -100,6 +100,16 @@ test("Design Preview unificado (docs/design-preview.html) — Dia, Noite e Natal
   await expect(page.getByText("Vocabulando").first()).toBeVisible();
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "design-preview-day.png"), fullPage: true });
 
+  await page.getByLabel("Selecionar tema sazonal").selectOption("carnival");
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "design-preview-carnival.png"), fullPage: false });
+
+  await page.getByLabel("Selecionar tema sazonal").selectOption("junina");
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "design-preview-junina.png"), fullPage: false });
+
+  await page.getByLabel("Selecionar tema sazonal").selectOption("halloween");
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, "design-preview-halloween.png"), fullPage: false });
+
+  await page.getByLabel("Selecionar tema sazonal").selectOption("christmas");
   await page.getByRole("button", { name: "Modo Noite" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, "design-preview-night.png"), fullPage: true });
