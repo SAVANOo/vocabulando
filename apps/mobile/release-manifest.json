@@ -2,21 +2,20 @@
     "packageId":  "app.vocabulando",
     "name":  "Vocabulando",
     "tagline":  "Domine novas palavras todos os dias — 100% offline",
-    "versionName":  "1.0.2",
-    "versionCode":  3,
+    "versionName":  "1.0.3",
+    "versionCode":  10003,
     "minSdk":  24,
     "targetSdk":  36,
     "abi":  "arm64-v8a",
-    "apkFileName":  "vocabulando-v1.0.2-arm64-v8a.apk",
-    "apkUrl":  "https://github.com/SAVANOo/vocabulando/releases/download/v1.0.2/vocabulando-v1.0.2-arm64-v8a.apk",
+    "apkFileName":  "vocabulando-v1.0.3-arm64-v8a.apk",
+    "apkUrl":  "https://github.com/SAVANOo/vocabulando/releases/download/v1.0.3/vocabulando-v1.0.3-arm64-v8a.apk",
     "iconUrl":  "https://raw.githubusercontent.com/SAVANOo/vocabulando/main/apps/mobile/assets/logo.png",
-    "sizeBytes":  28081577,
-    "sha256":  "623b70c00b763418c322e049f47e01701e1030bacd0c25b08b8f51fbbcddab29",
-    "releasedAt":  "2026-12-09T13:06:19Z",
+    "sizeBytes":  28096525,
+    "sha256":  "934806b6b633353355d2b14815b0e2244b3ec31b3e1a31419e49eb32332db9f9",
+    "releasedAt":  "2026-12-11T17:33:07Z",
     "changelog":  [
-                      "Notificações diárias educativas com palavra, IPA, definição, exemplo e micro-quiz direto na barra",
-                      "Múltiplos lembretes (1x/2x ao dia) e horário adaptativo pelo uso real",
-                      "Widget Android conectado ao SQLite completo com botão de favoritar (★)",
-                      "Captura rápida de palavras/trechos de outros apps, Coleções Personalizadas e Duelo de 5 palavras"
+                      "Identidade editorial Salvia e Papel / Noturno Suave com tipografia serifada, contraste WCAG AA e selo Ex-Libris",
+                      "Novo selo animado I4, ficha-verbete redesenhada, capitulos sem pulso infinito e KeyboardAvoidingView nos modais",
+                      "Motor sazonal automatico para 6 datas anuais (Natal, Ano Novo, Carnaval, Pascoa, Sao Joao e Halloween)"
                   ]
 }
