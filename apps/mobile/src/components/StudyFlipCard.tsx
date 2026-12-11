@@ -11,6 +11,8 @@ import {
   Vibration,
   View,
 } from "react-native";
+import Svg, { Circle as SvgCircle, Path as SvgPath } from "react-native-svg";
+import { isChristmasSeason } from "@vocabulando/domain";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
 import { getThemeTint, getThemeVisual } from "../theme/themesConfig";
@@ -124,6 +126,7 @@ export function StudyFlipCard({
   const isDark = palette.mode === "night";
   const themeVis = getThemeVisual(word.theme);
   const themeTint = getThemeTint(word.theme, isDark);
+  const christmasActive = isChristmasSeason();
   const dragDeg = dragTilt.interpolate({ inputRange: [-120, 0, 120], outputRange: ["-18deg", "0deg", "18deg"] });
   const frontRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
   const backRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["180deg", "360deg"] });
@@ -246,6 +249,42 @@ export function StudyFlipCard({
             <Text style={[styles.footerNote, { color: palette.muted }]}>
               Toque ou deslize para ver o verso
             </Text>
+
+            {christmasActive && (
+              <View
+                pointerEvents="none"
+                importantForAccessibility="no-hide-descendants"
+                style={styles.seasonalCorner}
+              >
+                <Svg width={36} height={36} viewBox="0 0 36 36" fill="none">
+                  {/* Folhinhas geométricas sutis de azevinho/pinheiro */}
+                  <SvgPath
+                    d="M18 28 C14 23, 10 21, 7 22 C10 26, 14 28, 18 28 Z"
+                    fill={palette.gold}
+                    fillOpacity={0.28}
+                    stroke={palette.gold}
+                    strokeWidth={1.1}
+                  />
+                  <SvgPath
+                    d="M18 28 C22 23, 26 21, 29 22 C26 26, 22 28, 18 28 Z"
+                    fill={palette.gold}
+                    fillOpacity={0.28}
+                    stroke={palette.gold}
+                    strokeWidth={1.1}
+                  />
+                  {/* Estrela de 8 pontas minimalista */}
+                  <SvgPath
+                    d="M18 7 L19.8 13.2 L26 15 L19.8 16.8 L18 23 L16.2 16.8 L10 15 L16.2 13.2 Z"
+                    stroke={palette.gold}
+                    strokeWidth={1.3}
+                    strokeLinejoin="round"
+                    fill={palette.gold}
+                    fillOpacity={0.18}
+                  />
+                  <SvgCircle cx={18} cy={15} r={1.6} fill={palette.gold} />
+                </Svg>
+              </View>
+            )}
           </Pressable>
         </Animated.View>
 
@@ -387,6 +426,7 @@ const styles = StyleSheet.create({
   audioText: { fontSize: 12, fontWeight: "600" },
   definition: { fontSize: 16, lineHeight: 24, textAlign: "center", marginTop: 6 },
   footerNote: { fontSize: 11, textAlign: "center" },
+  seasonalCorner: { position: "absolute", right: 4, bottom: 2, opacity: 0.78 },
   backScroll: { gap: 12, paddingTop: 12 },
   quoteBox: { borderLeftWidth: 3, borderRadius: 8, padding: 12 },
   quoteText: { fontSize: 14, fontStyle: "italic", lineHeight: 20 },

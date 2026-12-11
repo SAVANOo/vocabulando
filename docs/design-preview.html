@@ -387,6 +387,7 @@
         </div>
       </div>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn" id="seasonToggle" type="button" onclick="toggleSeason()">Sazonal: Natal (1 Dez – 6 Jan)</button>
         <button class="btn" id="themeToggle" type="button" onclick="toggleTheme()">Modo Noite</button>
         <button class="btn primary" type="button" onclick="replayI4()">Rever selo I4</button>
       </div>
@@ -420,6 +421,13 @@
               <path class="i4-v2" d="M95 89 L124 39" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" opacity="0.75" />
               <circle class="i4-spark" cx="124" cy="27" r="10" stroke="var(--gold)" stroke-width="2" />
               <circle class="i4-dot" cx="124" cy="27" r="4.5" fill="var(--gold)" />
+              <g class="seasonal-only" aria-hidden="true">
+                <path d="M34 26 C38 8, 56 4, 68 15 L63 26 Z" fill="#b42318" />
+                <rect x="31" y="23" width="36" height="6" rx="3" fill="#f6f3ec" stroke="var(--border)" stroke-width="1" />
+                <circle cx="69" cy="15" r="3.5" fill="#f6f3ec" stroke="var(--border)" stroke-width="1" />
+                <path d="M150 10 L152 15 L157 17 L152 19 L150 24 L148 19 L143 17 L148 15 Z" stroke="var(--gold)" stroke-width="1.4" fill="var(--gold)" fill-opacity="0.22" />
+                <path d="M167 21 L168.3 24.7 L172 26 L168.3 27.3 L167 31 L165.7 27.3 L162 26 L165.7 24.7 Z" stroke="var(--gold)" stroke-width="1.2" />
+              </g>
             </svg>
             <div style="font-family:var(--serif); font-size:1.15rem; color:var(--accent); font-weight:600;">Vocabulando</div>
           </div>
@@ -530,6 +538,17 @@
   </div>
 
   <script>
+    let christmasOn = true;
+    function toggleSeason() {
+      christmasOn = !christmasOn;
+      document.querySelectorAll('.seasonal-only').forEach((el) => {
+        el.style.display = christmasOn ? 'inline' : 'none';
+      });
+      document.getElementById('seasonToggle').textContent = christmasOn
+        ? 'Sazonal: Natal (1 Dez – 6 Jan)'
+        : 'Sazonal: Desativado';
+    }
+
     function toggleTheme() {
       const html = document.documentElement;
       const next = html.getAttribute('data-theme') === 'night' ? 'day' : 'night';

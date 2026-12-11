@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing } from "react-native";
 import Svg, { Circle, G, Line, Path, Polygon, Rect } from "react-native-svg";
+import { isChristmasSeason } from "@vocabulando/domain";
 import type { VocabPalette } from "../theme/palettes";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -12,6 +13,7 @@ interface BrandLogoAnimatedProps {
   variant?: "splash" | "inline";
   size?: number;
   loop?: boolean;
+  showSeasonal?: boolean;
   onDone?: () => void;
 }
 
@@ -25,11 +27,13 @@ export function BrandLogoAnimated({
   variant = "splash",
   size,
   loop = false,
+  showSeasonal,
   onDone,
 }: BrandLogoAnimatedProps) {
   const isInline = variant === "inline";
   const width = size ?? (isInline ? 28 : 210);
   const height = Math.round(width * (132 / 190));
+  const seasonalEnabled = (showSeasonal ?? isChristmasSeason()) && (!isInline || width >= 28);
 
   const [reduceMotion, setReduceMotion] = useState(false);
   const [coverScale] = useState(() => new Animated.Value(isInline ? 1 : 0.86));
@@ -327,6 +331,18 @@ export function BrandLogoAnimated({
           scale={dotScale}
           origin="124, 27"
         />
+
+        {seasonalEnabled && (
+          <G>
+            {/* Gorro Natalino Editorial (vermelho-vinho + barra papel creme) */}
+            <Path
+              d="M34 26 C38 8, 56 4, 68 15 L63 26 Z"
+              fill="#B42318"
+            />
+            <Rect x={31} y={23} width={36} height={6} rx={3} fill="#F6F3EC" stroke={palette.border} strokeWidth={1} />
+            <Circle cx={69} cy={15} r={3.5} fill="#F6F3EC" stroke={palette.border} strokeWidth={1} />
+          </G>
+        )}
       </Svg>
     </Animated.View>
   );

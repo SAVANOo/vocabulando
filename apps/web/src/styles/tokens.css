@@ -294,6 +294,23 @@ textarea {
   animation: i4Draw 1.2s ease 0.2s infinite alternate;
 }
 
+.i4-star-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: i4Twinkle 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes i4Twinkle {
+  0% {
+    opacity: 0.65;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
 @keyframes i4Draw {
   from {
     stroke-dashoffset: 95;
