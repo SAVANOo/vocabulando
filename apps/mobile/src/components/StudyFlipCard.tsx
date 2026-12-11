@@ -13,7 +13,8 @@ import {
 } from "react-native";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
-import { getThemeVisual } from "../theme/themesConfig";
+import { getThemeTint, getThemeVisual } from "../theme/themesConfig";
+import { typography } from "../theme/typography";
 import { playUiSound } from "../utils/soundEffects";
 import { speakPtBr } from "../utils/speechPtBr";
 import { AppIcon } from "./AppIcon";
@@ -120,7 +121,9 @@ export function StudyFlipCard({
     });
   }
 
+  const isDark = palette.mode === "night";
   const themeVis = getThemeVisual(word.theme);
+  const themeTint = getThemeTint(word.theme, isDark);
   const dragDeg = dragTilt.interpolate({ inputRange: [-120, 0, 120], outputRange: ["-18deg", "0deg", "18deg"] });
   const frontRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "180deg"] });
   const backRotate = flipAnim.interpolate({ inputRange: [0, 1], outputRange: ["180deg", "360deg"] });
@@ -149,8 +152,9 @@ export function StudyFlipCard({
             {
               backgroundColor: palette.surface,
               borderColor: palette.border,
-              borderTopColor: themeVis.tint,
-              borderTopWidth: 3.5,
+              borderRadius: palette.cardRadius,
+              borderTopColor: themeTint,
+              borderTopWidth: 3,
               opacity: frontOpacity,
               transform: [{ perspective: 1000 }, { rotateY: frontRotate }],
             },
@@ -165,8 +169,8 @@ export function StudyFlipCard({
           >
             <View style={styles.topRow}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <AppIcon name={themeVis.icon} size={14} color={themeVis.tint} />
-                <Text style={[styles.badge, { color: themeVis.tint }]}>
+                <AppIcon name={themeVis.icon} size={14} color={themeTint} />
+                <Text style={[styles.badge, { color: themeTint }]}>
                   {word.themeLabel ?? word.categoryLabel}
                 </Text>
               </View>
@@ -204,9 +208,11 @@ export function StudyFlipCard({
             </View>
 
             <View style={styles.centerContent}>
-              <Text style={[styles.wordTitle, { color: palette.text }]}>{word.word}</Text>
-              <Text style={[styles.ipa, { color: palette.accent }]}>
-                {word.ipa} • {word.pos}
+              <Text style={[styles.wordTitle, { color: palette.text, fontFamily: typography.serif }]}>
+                {word.word}
+              </Text>
+              <Text style={[styles.ipa, { color: palette.accent, fontFamily: typography.mono }]}>
+                {word.ipa} · {word.pos}
               </Text>
 
               <Pressable
@@ -238,7 +244,7 @@ export function StudyFlipCard({
             </View>
 
             <Text style={[styles.footerNote, { color: palette.muted }]}>
-              Toque ou deslize no card para virar ↻
+              Toque ou deslize para ver o verso
             </Text>
           </Pressable>
         </Animated.View>
@@ -258,8 +264,8 @@ export function StudyFlipCard({
         >
           <View style={styles.faceInner}>
             <Pressable style={styles.topRow} onPress={toggleFlip}>
-              <Text style={[styles.badge, { color: palette.accent }]}>CONTEXTO &amp; ORIGEM</Text>
-              <Text style={[styles.hintText, { color: palette.muted }]}>Voltar ↻</Text>
+              <Text style={[styles.badge, { color: palette.accent }]}>Contexto e origem</Text>
+              <Text style={[styles.hintText, { color: palette.muted }]}>Voltar</Text>
             </Pressable>
 
             <ScrollView
@@ -300,7 +306,7 @@ export function StudyFlipCard({
                       }}
                       style={[styles.audioChip, { backgroundColor: palette.surface, borderColor: palette.border, paddingVertical: 5, paddingHorizontal: 10 }]}
                     >
-                      <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "700" }}>
+                      <Text style={[{ color: palette.muted, fontSize: 11, fontWeight: "700" }, typography.tabularNums]}>
                         {speechRate}x
                       </Text>
                     </Pressable>
@@ -315,21 +321,21 @@ export function StudyFlipCard({
                     ]}
                   >
                     <Text style={[styles.infoLabel, { color: palette.accent }]}>
-                      NÃO CONFUNDA COM "{word.paronym.other}"
+                      Não confunda com "{word.paronym.other}"
                     </Text>
                     <Text style={[styles.infoText, { color: palette.text }]}>{word.paronym.diff}</Text>
                   </View>
                 )}
 
                 <View style={styles.infoSection}>
-                  <Text style={[styles.infoLabel, { color: palette.accent }]}>ORIGEM</Text>
+                  <Text style={[styles.infoLabel, { color: palette.accent }]}>Origem</Text>
                   <Text style={[styles.infoText, { color: palette.muted }]}>{word.etymology}</Text>
                 </View>
 
                 <EtymologyNetwork word={word.word} roots={word.roots} palette={palette} />
 
                 <View style={styles.infoSection}>
-                  <Text style={[styles.infoLabel, { color: palette.accent }]}>SINÔNIMOS</Text>
+                  <Text style={[styles.infoLabel, { color: palette.accent }]}>Sinônimos</Text>
                   {word.synonyms.map((s) => (
                     <Text key={s.word} style={[styles.infoText, { color: palette.muted }]}>
                       <Text style={{ color: palette.text, fontWeight: "700" }}>{s.word}</Text> [
@@ -357,37 +363,37 @@ export function StudyFlipCard({
 
 const styles = StyleSheet.create({
   wrapper: { gap: 12 },
-  cardStage: { height: 410, position: "relative" },
+  cardStage: { minHeight: 380, height: 400, position: "relative" },
   face: {
     position: "absolute",
     inset: 0,
     borderRadius: 24,
-    borderWidth: 1.5,
-    padding: 20,
+    borderWidth: 1,
+    padding: 16,
     backfaceVisibility: "hidden",
     shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.05,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 },
   },
   faceInner: { flex: 1, justifyContent: "space-between" },
   topRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  badge: { fontSize: 11, fontWeight: "700", letterSpacing: 1, textTransform: "uppercase" },
+  badge: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
   hintText: { fontSize: 12 },
   centerContent: { alignItems: "center", gap: 10, paddingHorizontal: 6 },
   wordTitle: { fontSize: 34, fontWeight: "700", textAlign: "center" },
-  ipa: { fontSize: 13, fontWeight: "600" },
-  audioChip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7, marginTop: 2 },
+  ipa: { fontSize: 13, fontWeight: "500" },
+  audioChip: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 12, paddingVertical: 7, marginTop: 2 },
   audioText: { fontSize: 12, fontWeight: "600" },
   definition: { fontSize: 16, lineHeight: 24, textAlign: "center", marginTop: 6 },
   footerNote: { fontSize: 11, textAlign: "center" },
   backScroll: { gap: 12, paddingTop: 12 },
-  quoteBox: { borderLeftWidth: 3, borderRadius: 10, padding: 12 },
+  quoteBox: { borderLeftWidth: 3, borderRadius: 8, padding: 12 },
   quoteText: { fontSize: 14, fontStyle: "italic", lineHeight: 20 },
-  infoBlock: { borderWidth: 1, borderRadius: 10, padding: 10, gap: 3 },
+  infoBlock: { borderWidth: 1, borderRadius: 8, padding: 10, gap: 3 },
   infoSection: { gap: 4 },
-  infoLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 0.9 },
+  infoLabel: { fontSize: 12, fontWeight: "700", letterSpacing: 0.2 },
   infoText: { fontSize: 13, lineHeight: 19 },
-  btnPri: { borderRadius: 14, paddingVertical: 14, alignItems: "center" },
+  btnPri: { borderRadius: 8, minHeight: 46, justifyContent: "center", alignItems: "center" },
   btnPriText: { fontSize: 14, fontWeight: "700" },
 });

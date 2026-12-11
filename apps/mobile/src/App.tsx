@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import * as Notifications from "expo-notifications";
 import {
   Animated,
@@ -62,6 +62,7 @@ import {
   type PersistedMobileState,
 } from "./storage/localDb";
 import { PALETTES, type ThemeMode } from "./theme/palettes";
+import { typography } from "./theme/typography";
 import {
   NOTIFICATION_ACTION_MARK_KNOWN,
   NOTIFICATION_ACTION_QUIZ_A,
@@ -390,6 +391,43 @@ function MobileAppContent() {
     dueReviewIds,
   ]);
 
+  const handlePracticeScore = useCallback(
+    (wordId: string, correct: boolean, skipXp = false) => {
+      const currentIso = new Date().toISOString();
+      setNowIso(currentIso);
+      const xpGain = skipXp ? 0 : correct ? 15 : 2;
+      if (correct && !activeLessonNode) {
+        const msg = CELEBRATION_MESSAGES[wordId.length % CELEBRATION_MESSAGES.length]!;
+        setCelebration({ visible: true, xp: 15, title: msg });
+      }
+      setState((prev) => {
+        const existing = prev.srsCards[wordId] ?? createInitialSrsState(wordId, currentIso);
+        const nextSrs = scheduleSrsReview(existing, correct ? 3 : 1, currentIso);
+        const nextHabit = applyHabitAction(
+          prev.habit,
+          correct ? "QUIZ_CORRECT" : "QUIZ_WRONG",
+          currentIso,
+          dailyGoal,
+        );
+        return {
+          ...prev,
+          habit: skipXp ? { ...nextHabit, totalXp: prev.habit.totalXp } : nextHabit,
+          quizTotal: prev.quizTotal + 1,
+          quizCorrect: prev.quizCorrect + (correct ? 1 : 0),
+          weeklyXp: xpGain > 0 ? addWeeklyXp(prev.weeklyXp, xpGain, currentIso) : prev.weeklyXp,
+          srsCards: { ...prev.srsCards, [wordId]: nextSrs },
+        };
+      });
+      recordOffline("QUIZ_ANSWERED", wordId, { correct });
+      trackAnalyticsEvent("quiz_answered", 0, {
+        wordId,
+        correct,
+        mode: activeLessonNode?.kind ?? "path",
+      });
+    },
+    [activeLessonNode, dailyGoal],
+  );
+
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const data = response.notification.request.content.data as
@@ -455,7 +493,7 @@ function MobileAppContent() {
     });
 
     return () => sub.remove();
-  }, [activeFeed, dailyGoal]);
+  }, [activeFeed, dailyGoal, handlePracticeScore]);
 
   const analyticsSummary =
     tab === "progress" ? getLocalAnalyticsSummary() : { totalEvents: 0, avgDwellMs: 0 };
@@ -538,40 +576,6 @@ function MobileAppContent() {
     trackAnalyticsEvent("word_saved_toggle", 0, { wordId });
   }
 
-  function handlePracticeScore(wordId: string, correct: boolean, skipXp = false) {
-    const currentIso = new Date().toISOString();
-    setNowIso(currentIso);
-    const xpGain = skipXp ? 0 : correct ? 15 : 2;
-    if (correct && !activeLessonNode) {
-      const msg = CELEBRATION_MESSAGES[state.quizCorrect % CELEBRATION_MESSAGES.length]!;
-      setCelebration({ visible: true, xp: 15, title: msg });
-    }
-    setState((prev) => {
-      const existing = prev.srsCards[wordId] ?? createInitialSrsState(wordId, currentIso);
-      const nextSrs = scheduleSrsReview(existing, correct ? 3 : 1, currentIso);
-      const nextHabit = applyHabitAction(
-        prev.habit,
-        correct ? "QUIZ_CORRECT" : "QUIZ_WRONG",
-        currentIso,
-        dailyGoal,
-      );
-      return {
-        ...prev,
-        habit: skipXp ? { ...nextHabit, totalXp: prev.habit.totalXp } : nextHabit,
-        quizTotal: prev.quizTotal + 1,
-        quizCorrect: prev.quizCorrect + (correct ? 1 : 0),
-        weeklyXp: xpGain > 0 ? addWeeklyXp(prev.weeklyXp, xpGain, currentIso) : prev.weeklyXp,
-        srsCards: { ...prev.srsCards, [wordId]: nextSrs },
-      };
-    });
-    recordOffline("QUIZ_ANSWERED", wordId, { correct });
-    trackAnalyticsEvent("quiz_answered", 0, {
-      wordId,
-      correct,
-      mode: activeLessonNode?.kind ?? "path",
-    });
-  }
-
   function toggleProfileTrack(id: TrackCategory) {
     Vibration.vibrate(8);
     setState((prev) => {
@@ -630,7 +634,7 @@ function MobileAppContent() {
   if (showSplash) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
-        <StatusBar barStyle={state.themeMode === "day" ? "dark-content" : "light-content"} />
+        <StatusBar barStyle={effectiveThemeMode === "day" ? "dark-content" : "light-content"} />
         <SplashBookIntro palette={palette} onDone={() => setShowSplash(false)} />
       </SafeAreaView>
     );
@@ -639,7 +643,7 @@ function MobileAppContent() {
   if (showOnboarding) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
-        <StatusBar barStyle={state.themeMode === "day" ? "dark-content" : "light-content"} />
+        <StatusBar barStyle={effectiveThemeMode === "day" ? "dark-content" : "light-content"} />
         <OnboardingFlow
           palette={palette}
           soundEnabled={state.soundEnabled}
@@ -695,7 +699,7 @@ function MobileAppContent() {
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: palette.bg }]}>
-      <StatusBar barStyle={state.themeMode === "day" ? "dark-content" : "light-content"} />
+      <StatusBar barStyle={effectiveThemeMode === "day" ? "dark-content" : "light-content"} />
       <CelebrationPopup
         visible={celebration.visible}
         xp={celebration.xp}
@@ -888,9 +892,12 @@ function MobileAppContent() {
                         ]}
                         onPress={() => toggleProfileTrack(tr.id)}
                       >
-                        <Text style={{ color: active ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
-                          {active ? `✓ ${tr.label}` : tr.label}
-                        </Text>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                          {active && <AppIcon name="check" size={14} color={palette.accent} />}
+                          <Text style={{ color: active ? palette.accent : palette.text, fontSize: 12, fontWeight: "600" }}>
+                            {tr.label}
+                          </Text>
+                        </View>
                       </Pressable>
                     );
                   })}
@@ -898,7 +905,7 @@ function MobileAppContent() {
               </View>
 
               <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 10 }]}>
-                <Text style={[styles.missionLabel, { color: palette.accent }]}>NÍVEL &amp; DEDICAÇÃO DIÁRIA</Text>
+                <Text style={[styles.missionLabel, { color: palette.accent }]}>Nível e dedicação diária</Text>
                 <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
                   {DIFFICULTIES.map((df) => {
                     const active = state.prefs.difficulty === df.id;
@@ -1179,10 +1186,16 @@ function MobileAppContent() {
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
               <AppIcon name="flame" size={13} color={palette.gold} filled />
-              <Text style={[styles.hudText, { color: palette.text }]}>{state.habit.currentStreak}d</Text>
+              <Text style={[styles.hudText, typography.tabularNums, { color: palette.text }]}>
+                {state.habit.currentStreak}d
+              </Text>
               <AppIcon name="shield" size={13} color={palette.accent} filled />
-              <Text style={[styles.hudText, { color: palette.text }]}>{state.habit.freezeShields}</Text>
-              <Text style={[styles.hudText, { color: palette.accent }]}>• {state.habit.totalXp} XP</Text>
+              <Text style={[styles.hudText, typography.tabularNums, { color: palette.text }]}>
+                {state.habit.freezeShields}
+              </Text>
+              <Text style={[styles.hudText, typography.tabularNums, { color: palette.accent }]}>
+                · {state.habit.totalXp} XP
+              </Text>
             </View>
           </Pressable>
           <Pressable
@@ -1218,24 +1231,28 @@ function MobileAppContent() {
           <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
             <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border }]}>
               <View style={styles.missionTop}>
-                <Text style={[styles.missionLabel, { color: palette.accent }]}>
-                  {goalMet ? "META DE HOJE CONCLUÍDA ✓" : "SUA META DE HOJE"}
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  {goalMet && <AppIcon name="check" size={15} color={palette.accent} />}
+                  <Text style={[styles.missionLabel, { color: palette.accent }]}>
+                    {goalMet ? "Meta de hoje concluída" : "Sua meta de hoje"}
+                  </Text>
+                </View>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Ajuda sobre a meta diária"
+                  style={styles.helpIconBtn}
                   onPress={() =>
                     setTooltipText(
                       `Sua meta atual é de ${dailyGoal} palavras por dia (ou 1 desafio rápido). Você pode ajustar no seu Perfil.`,
                     )
                   }
                 >
-                  <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "700" }}>?</Text>
+                  <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "700" }}>?</Text>
                 </Pressable>
               </View>
 
-              <Text style={[styles.missionDesc, { color: palette.text }]}>
-                {state.habit.todayWordsViewed}/{dailyGoal} palavras estudadas • {state.habit.todayQuizzesCompleted}/1 desafio rápido
+              <Text style={[styles.missionDesc, typography.tabularNums, { color: palette.text }]}>
+                {state.habit.todayWordsViewed}/{dailyGoal} palavras estudadas · {state.habit.todayQuizzesCompleted}/1 desafio rápido
               </Text>
               <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
                 <View
@@ -1301,9 +1318,12 @@ function MobileAppContent() {
                     style={[styles.dictBarBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
                     onPress={() => setCollectionsOpen(true)}
                   >
-                    <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>
-                      Coleções ({state.collections.length})
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <AppIcon name="collection" size={14} color={palette.accent} />
+                      <Text style={[{ color: palette.accent, fontSize: 12, fontWeight: "700" }, typography.tabularNums]}>
+                        Coleções ({state.collections.length})
+                      </Text>
+                    </View>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -1311,9 +1331,12 @@ function MobileAppContent() {
                     style={[styles.dictBarBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
                     onPress={() => setDuelOpen(true)}
                   >
-                    <Text style={{ color: palette.accent, fontSize: 12, fontWeight: "700" }}>
-                      Duelo 5x
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <AppIcon name="duel" size={14} color={palette.accent} />
+                      <Text style={[{ color: palette.accent, fontSize: 12, fontWeight: "700" }, typography.tabularNums]}>
+                        Duelo 5x
+                      </Text>
+                    </View>
                   </Pressable>
                   <Pressable
                     accessibilityRole="button"
@@ -1327,17 +1350,25 @@ function MobileAppContent() {
                     ]}
                     onPress={() => setFiltersOpen((v) => !v)}
                   >
-                    <Text style={{ color: filtersOpen ? palette.accent : palette.text, fontSize: 12, fontWeight: "700" }}>
-                      {filtersOpen ? "Filtros ▲" : "Filtros ▾"}
-                    </Text>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                      <AppIcon name="filter" size={14} color={filtersOpen ? palette.accent : palette.text} />
+                      <Text style={{ color: filtersOpen ? palette.accent : palette.text, fontSize: 12, fontWeight: "700" }}>
+                        Filtros
+                      </Text>
+                      <AppIcon
+                        name={filtersOpen ? "chevronUp" : "chevronDown"}
+                        size={14}
+                        color={filtersOpen ? palette.accent : palette.text}
+                      />
+                    </View>
                   </Pressable>
                 </ScrollView>
 
                 {filtersOpen && (
                   <View style={{ gap: 8, marginTop: 4 }}>
                     <View style={styles.filterRow}>
-                      <Text style={{ color: palette.muted, fontSize: 11, fontWeight: "700" }}>
-                        FILTRAR CARDS:
+                      <Text style={{ color: palette.muted, fontSize: 12, fontWeight: "600" }}>
+                        Filtrar cards:
                       </Text>
                       <Pressable
                         accessibilityRole="button"
@@ -1451,7 +1482,7 @@ function MobileAppContent() {
               >
                 <Text style={[styles.pagerText, { color: palette.text }]}>← Anterior</Text>
               </Pressable>
-              <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "600" }}>
+              <Text style={[{ color: palette.muted, fontSize: 13, fontWeight: "600" }, typography.tabularNums]}>
                 {(cardIndex % activeFeed.length) + 1} / {activeFeed.length}
               </Text>
               <Pressable
@@ -1578,50 +1609,57 @@ function MobileAppContent() {
 
         {tab === "progress" && (
           <ScrollView contentContainerStyle={styles.scrollContent}>
-            <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 10 }]}>
-              <Text style={[styles.missionLabel, { color: palette.accent }]}>SEU RANK &amp; DESEMPENHO</Text>
-              <Text style={{ color: palette.text, fontSize: 26, fontWeight: "700" }}>{rank}</Text>
+            <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 12 }]}>
+              <Text style={[styles.missionLabel, { color: palette.accent }]}>Seu rank e desempenho</Text>
+              <Text style={{ color: palette.text, fontSize: 26, fontWeight: "700", fontFamily: typography.serif }}>
+                {rank}
+              </Text>
               <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
                 <View
                   style={[styles.progressFill, { backgroundColor: palette.accent, width: `${rankProg.pct}%` }]}
                 />
               </View>
-              <Text style={{ color: palette.muted, fontSize: 12 }}>
+              <Text style={[{ color: palette.muted, fontSize: 12 }, typography.tabularNums]}>
                 {rankProg.remaining > 0
                   ? `Faltam ${rankProg.remaining} XP para ${rankProg.nextLabel}`
-                  : "Nível máximo alcançado!"}
+                  : "Nível máximo alcançado"}
               </Text>
-              <View style={styles.statsGrid}>
-                <View style={[styles.statBox, { backgroundColor: palette.surfaceAlt }]}>
-                  <Text style={{ color: palette.accent, fontSize: 18, fontWeight: "700" }}>
-                    {accuracyPct}%
+              <View style={styles.statsAsymmetric}>
+                <View style={[styles.statHero, { backgroundColor: palette.surfaceAlt }]}>
+                  <Text style={[{ color: palette.accent, fontSize: 24, fontWeight: "700" }, typography.tabularNums]}>
+                    {state.studiedIds.length}
+                    <Text style={{ color: palette.muted, fontSize: 14, fontWeight: "600" }}>
+                      /{catalogCounts.wordsCount > 0 ? catalogCounts.wordsCount : MOBILE_LEXICON.length}
+                    </Text>
                   </Text>
-                  <Text style={{ color: palette.muted, fontSize: 11 }}>Precisão</Text>
+                  <Text style={{ color: palette.muted, fontSize: 12 }}>Palavras estudadas</Text>
                 </View>
-                <View style={[styles.statBox, { backgroundColor: palette.surfaceAlt }]}>
-                  <Text style={{ color: palette.accent, fontSize: 18, fontWeight: "700" }}>
-                    {state.studiedIds.length}/{catalogCounts.wordsCount > 0 ? catalogCounts.wordsCount : MOBILE_LEXICON.length}
-                  </Text>
-                  <Text style={{ color: palette.muted, fontSize: 11 }}>Estudadas</Text>
-                </View>
-                <View style={[styles.statBox, { backgroundColor: palette.surfaceAlt }]}>
-                  <Text style={{ color: palette.accent, fontSize: 18, fontWeight: "700" }}>
-                    {state.habit.longestStreak}d
-                  </Text>
-                  <Text style={{ color: palette.muted, fontSize: 11 }}>Recorde</Text>
+                <View style={styles.statSideCol}>
+                  <View style={[styles.statSideRow, { backgroundColor: palette.surfaceAlt }]}>
+                    <Text style={{ color: palette.muted, fontSize: 12 }}>Precisão</Text>
+                    <Text style={[{ color: palette.accent, fontSize: 16, fontWeight: "700" }, typography.tabularNums]}>
+                      {accuracyPct}%
+                    </Text>
+                  </View>
+                  <View style={[styles.statSideRow, { backgroundColor: palette.surfaceAlt }]}>
+                    <Text style={{ color: palette.muted, fontSize: 12 }}>Recorde</Text>
+                    <Text style={[{ color: palette.gold, fontSize: 16, fontWeight: "700" }, typography.tabularNums]}>
+                      {state.habit.longestStreak}d
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
             <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 12 }]}>
-              <Text style={[styles.missionLabel, { color: palette.accent }]}>ATIVIDADE DA SEMANA (XP)</Text>
+              <Text style={[styles.missionLabel, { color: palette.accent }]}>Atividade da semana (XP)</Text>
               <View style={styles.chartRow}>
                 {WEEKDAYS.map((day, idx) => {
                   const val = state.weeklyXp[idx] ?? 0;
                   const h = Math.max(8, Math.round((val / maxWeekly) * 72));
                   return (
                     <View key={day} style={styles.chartCol}>
-                      <Text style={{ color: palette.muted, fontSize: 10 }}>{val}</Text>
+                      <Text style={[{ color: palette.muted, fontSize: 10 }, typography.tabularNums]}>{val}</Text>
                       <View
                         style={[
                           styles.chartBar,
@@ -1636,8 +1674,8 @@ function MobileAppContent() {
                   );
                 })}
               </View>
-              <Text style={{ color: palette.muted, fontSize: 12 }}>
-                Práticas registradas: {analyticsSummary.totalEvents} • Tempo médio por card:{" "}
+              <Text style={[{ color: palette.muted, fontSize: 12 }, typography.tabularNums]}>
+                Práticas registradas: {analyticsSummary.totalEvents} · Tempo médio por card:{" "}
                 {Math.round(analyticsSummary.avgDwellMs / 1000)}s
               </Text>
               <Pressable
@@ -1673,7 +1711,7 @@ function MobileAppContent() {
             </View>
 
             <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 10 }]}>
-              <Text style={[styles.missionLabel, { color: palette.accent }]}>DOMÍNIO POR TRILHA</Text>
+              <Text style={[styles.missionLabel, { color: palette.accent }]}>Domínio por trilha</Text>
               {ALL_TRACKS.map((tr) => {
                 const dbTrack = localTrackCounts[tr.id];
                 const total = dbTrack?.total ?? MOBILE_LEXICON.filter((w) => w.category === tr.id).length;
@@ -1687,7 +1725,9 @@ function MobileAppContent() {
                   <View key={tr.id} style={{ gap: 4 }}>
                     <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                       <Text style={{ color: palette.text, fontSize: 12, fontWeight: "600" }}>{tr.label}</Text>
-                      <Text style={{ color: palette.muted, fontSize: 12 }}>{done}/{total}</Text>
+                      <Text style={[{ color: palette.muted, fontSize: 12 }, typography.tabularNums]}>
+                        {done}/{total}
+                      </Text>
                     </View>
                     <View style={[styles.progressTrack, { backgroundColor: palette.surfaceAlt }]}>
                       <View style={[styles.progressFill, { backgroundColor: palette.accent, width: `${pct}%` }]} />
@@ -1698,8 +1738,8 @@ function MobileAppContent() {
             </View>
 
             <View style={[styles.missionCard, { backgroundColor: palette.surface, borderColor: palette.border, gap: 10 }]}>
-              <Text style={[styles.missionLabel, { color: palette.accent }]}>
-                PALAVRAS FAVORITAS ({state.savedIds.length})
+              <Text style={[styles.missionLabel, typography.tabularNums, { color: palette.accent }]}>
+                Palavras favoritas ({state.savedIds.length})
               </Text>
               {savedWordsList.length === 0 ? (
                 <Text style={{ color: palette.muted, fontSize: 14 }}>
@@ -1792,37 +1832,61 @@ const styles = StyleSheet.create({
   },
   brand: { fontSize: 17, fontWeight: "700" },
   subBrand: { fontSize: 11 },
-  hudPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 5 },
-  hudText: { fontSize: 11, fontWeight: "600" },
-  topAvatar: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  hudPill: {
+    borderWidth: 1,
+    borderRadius: 999,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  hudText: { fontSize: 12, fontWeight: "600" },
+  topAvatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  helpIconBtn: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
   tooltipBar: { paddingHorizontal: 16, paddingVertical: 8, borderBottomWidth: 1 },
   body: { flex: 1 },
   scrollContent: { padding: 16, gap: 14, paddingBottom: 28 },
   quizCenteredScroll: { flexGrow: 1, justifyContent: "center", padding: 16 },
-  missionCard: { borderWidth: 1, borderRadius: 18, padding: 14, gap: 8 },
+  missionCard: { borderWidth: 1, borderRadius: 24, padding: 16, gap: 8 },
   missionTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  missionLabel: { fontSize: 11, fontWeight: "700", letterSpacing: 1 },
+  missionLabel: { fontSize: 13, fontWeight: "700", letterSpacing: 0.2 },
   missionDesc: { fontSize: 13, fontWeight: "600" },
   progressTrack: { height: 6, borderRadius: 999, overflow: "hidden" },
   progressFill: { height: "100%", borderRadius: 999 },
   dictBarBtn: {
     borderWidth: 1,
-    borderRadius: 12,
+    borderRadius: 8,
+    minHeight: 44,
+    justifyContent: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
     alignItems: "center",
   },
   filterRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
-  pillBtn: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  pillBtn: {
+    borderWidth: 1,
+    borderRadius: 8,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
   hintToggle: {
     alignSelf: "flex-start",
     borderWidth: 1,
-    borderRadius: 999,
+    borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
   pagerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  pagerBtn: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 9 },
+  pagerBtn: {
+    borderWidth: 1,
+    borderRadius: 8,
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+  },
   pagerText: { fontSize: 13, fontWeight: "600" },
   exerciseHeader: {
     flexDirection: "row",
@@ -1832,12 +1896,22 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderBottomWidth: 1,
   },
-  quizOpt: { borderWidth: 1, borderRadius: 12, padding: 13 },
-  primaryAction: { borderRadius: 12, paddingVertical: 12, alignItems: "center" },
-  avatar: { width: 42, height: 42, borderRadius: 21, alignItems: "center", justifyContent: "center" },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7 },
-  statsGrid: { flexDirection: "row", gap: 8, marginTop: 4 },
-  statBox: { flex: 1, borderRadius: 12, paddingVertical: 10, alignItems: "center" },
+  quizOpt: { borderWidth: 1, borderRadius: 8, padding: 13 },
+  primaryAction: { borderRadius: 8, minHeight: 44, justifyContent: "center", alignItems: "center" },
+  avatar: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  chip: { borderWidth: 1, borderRadius: 8, minHeight: 44, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 7 },
+  statsAsymmetric: { flexDirection: "row", gap: 10, marginTop: 4 },
+  statHero: { flex: 1.15, borderRadius: 8, padding: 14, justifyContent: "space-between", gap: 6 },
+  statSideCol: { flex: 1, gap: 8 },
+  statSideRow: {
+    flex: 1,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
   chartRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", height: 108, paddingTop: 10 },
   chartCol: { flex: 1, alignItems: "center", justifyContent: "flex-end", gap: 4 },
   chartBar: { width: 18, borderRadius: 6 },

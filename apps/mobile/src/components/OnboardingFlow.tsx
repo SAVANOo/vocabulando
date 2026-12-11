@@ -1,7 +1,18 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, Vibration, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  Vibration,
+  View,
+} from "react-native";
 import type { DifficultyLevel, TrackCategory } from "@vocabulando/domain";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
 import { playUiSound } from "../utils/soundEffects";
 
 export interface UserPreferences {
@@ -56,11 +67,18 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
   }
 
   return (
-    <ScrollView contentContainerStyle={[styles.container, { backgroundColor: palette.bg }]}>
+    <KeyboardAvoidingView
+      style={{ flex: 1, backgroundColor: palette.bg }}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+    >
+    <ScrollView
+      contentContainerStyle={[styles.container, { backgroundColor: palette.bg }]}
+      keyboardShouldPersistTaps="handled"
+    >
       {step === 0 && (
         <View style={styles.block}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>SUA JORNADA COMEÇA AQUI</Text>
-          <Text style={[styles.title, { color: palette.text }]}>
+          <Text style={[styles.stepMeta, { color: palette.accent }]}>Sua jornada começa aqui</Text>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
             Domine novas palavras no seu ritmo.
           </Text>
           <Text style={[styles.subtitle, { color: palette.muted }]}>
@@ -94,8 +112,8 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
 
       {step === 1 && (
         <View style={styles.block}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>PASSO 1 DE 4 • OBJETIVO</Text>
-          <Text style={[styles.title, { color: palette.text }]}>Onde quer se destacar?</Text>
+          <Text style={[styles.stepMeta, { color: palette.accent }]}>Passo 1 de 4 · Objetivo</Text>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>Onde quer se destacar?</Text>
           {[
             ["carreira", "Comunicação no Trabalho"],
             ["redacao", "Redação, Concursos & Provas"],
@@ -133,8 +151,8 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
 
       {step === 2 && (
         <View style={styles.block}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>PASSO 2 DE 4 • TRILHAS</Text>
-          <Text style={[styles.title, { color: palette.text }]}>
+          <Text style={[styles.stepMeta, { color: palette.accent }]}>Passo 2 de 4 · Trilhas</Text>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
             Quais temas quer ver no seu Início?
           </Text>
           {TRACKS.map((t) => {
@@ -167,8 +185,8 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
 
       {step === 3 && (
         <View style={styles.block}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>PASSO 3 DE 4 • NÍVEL</Text>
-          <Text style={[styles.title, { color: palette.text }]}>Qual profundidade prefere?</Text>
+          <Text style={[styles.stepMeta, { color: palette.accent }]}>Passo 3 de 4 · Nível</Text>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>Qual profundidade prefere?</Text>
           {(
             [
               ["intermediario", "Intermediário", "Palavras úteis e naturais para o dia a dia"],
@@ -208,8 +226,8 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
 
       {step === 4 && (
         <View style={styles.block}>
-          <Text style={[styles.eyebrow, { color: palette.accent }]}>PASSO 4 DE 4 • DEDICAÇÃO</Text>
-          <Text style={[styles.title, { color: palette.text }]}>
+          <Text style={[styles.stepMeta, { color: palette.accent }]}>Passo 4 de 4 · Dedicação</Text>
+          <Text style={[styles.title, { color: palette.text, fontFamily: typography.serif }]}>
             Quanto tempo quer dedicar por dia?
           </Text>
           {[
@@ -247,21 +265,22 @@ export function OnboardingFlow({ palette, soundEnabled, initialPrefs, onFinish }
         </View>
       )}
     </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flexGrow: 1, paddingHorizontal: 24, paddingVertical: 32, justifyContent: "center" },
   block: { gap: 12 },
-  eyebrow: { fontSize: 12, fontWeight: "700", letterSpacing: 1.3 },
-  title: { fontSize: 26, fontWeight: "700", lineHeight: 32 },
+  stepMeta: { fontSize: 13, fontWeight: "700" },
+  title: { fontSize: 28, fontWeight: "700", lineHeight: 34 },
   subtitle: { fontSize: 15, lineHeight: 22 },
-  input: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
-  optionCard: { borderWidth: 1.5, borderRadius: 14, padding: 14, gap: 4 },
+  input: { borderWidth: 1, borderRadius: 8, minHeight: 48, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15 },
+  optionCard: { borderWidth: 1, borderRadius: 12, padding: 14, gap: 4 },
   optionTitle: { fontSize: 15, fontWeight: "600" },
   optionDesc: { fontSize: 13 },
-  primaryBtn: { borderRadius: 14, paddingVertical: 15, alignItems: "center", marginTop: 8 },
+  primaryBtn: { borderRadius: 8, minHeight: 48, justifyContent: "center", alignItems: "center", marginTop: 8 },
   primaryText: { fontSize: 15, fontWeight: "700" },
-  ghostBtn: { paddingVertical: 10, alignItems: "center" },
+  ghostBtn: { minHeight: 44, justifyContent: "center", alignItems: "center" },
   ghostText: { fontSize: 14 },
 });

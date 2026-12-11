@@ -1,7 +1,9 @@
-import React, { useEffect, useState } from "react";
-import { Animated, Pressable, ScrollView, StyleSheet, Text, Vibration, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, Vibration, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import type { VocabPalette } from "../theme/palettes";
+import { getThemeTint } from "../theme/themesConfig";
+import { typography } from "../theme/typography";
 import { AppIcon, type AppIconName } from "./AppIcon";
 
 export type PathExerciseKind =
@@ -36,27 +38,27 @@ interface Props {
 
 const NODE_OFFSETS = [0, 44, 62, 22, -38, -58];
 
-const UNIT_PALETTES = [
-  { title: "Unidade 1 • Fundamentos", bg: "#1B3B2E", border: "#67B897", accent: "#67B897" },
-  { title: "Unidade 2 • Precisão & Nuance", bg: "#1A2E47", border: "#4B9CD3", accent: "#4B9CD3" },
-  { title: "Unidade 3 • Expressão Executiva", bg: "#3B241E", border: "#C87D55", accent: "#C87D55" },
-  { title: "Unidade 4 • Fluência & Repertório", bg: "#2B2142", border: "#8E7CC3", accent: "#8E7CC3" },
-  { title: "Unidade 5 • Domínio Contínuo", bg: "#382D16", border: "#D9A441", accent: "#D9A441" },
+const CHAPTER_CONFIG = [
+  { title: "Capítulo I • Fundamentos", themeId: "saude-bem-estar" },
+  { title: "Capítulo II • Precisão e Nuance", themeId: "escola-estudo" },
+  { title: "Capítulo III • Expressão Executiva", themeId: "cinema-arte" },
+  { title: "Capítulo IV • Fluência e Repertório", themeId: "trabalho-negocios" },
+  { title: "Capítulo V • Domínio Contínuo", themeId: "gastronomia-casa" },
 ];
 
-function UnitBannerArtwork({ accent, variant }: { accent: string; variant: number }) {
+function ChapterBannerArtwork({ accent, variant }: { accent: string; variant: number }) {
   return (
     <Svg width={120} height={64} viewBox="0 0 120 64" fill="none" style={styles.bannerArt}>
       {variant % 2 === 0 ? (
         <>
-          <Path d="M10 60Q45 18 82 50T120 34V64H10Z" fill={accent} fillOpacity={0.18} />
-          <Circle cx={92} cy={20} r={10} fill={accent} fillOpacity={0.22} />
-          <Circle cx={64} cy={14} r={3} fill={accent} fillOpacity={0.4} />
+          <Path d="M10 60Q45 18 82 50T120 34V64H10Z" fill={accent} fillOpacity={0.12} />
+          <Circle cx={92} cy={20} r={10} fill={accent} fillOpacity={0.14} />
+          <Circle cx={64} cy={14} r={3} fill={accent} fillOpacity={0.28} />
         </>
       ) : (
         <>
-          <Path d="M0 54C30 28 60 62 120 26V64H0Z" fill={accent} fillOpacity={0.18} />
-          <Path d="M74 16L78 24L86 25L80 31L81 39L74 35L67 39L68 31L62 25L70 24L74 16Z" fill={accent} fillOpacity={0.24} />
+          <Path d="M0 54C30 28 60 62 120 26V64H0Z" fill={accent} fillOpacity={0.12} />
+          <Circle cx={78} cy={24} r={8} fill={accent} fillOpacity={0.16} />
         </>
       )}
     </Svg>
@@ -71,8 +73,8 @@ export function LearningPath({
 }: Props) {
   const [extraUnits, setExtraUnits] = useState(0);
   const [selectedNode, setSelectedNode] = useState<PathNodeAction | null>(null);
-  const [pulseAnim] = useState(() => new Animated.Value(1));
   const completedSet = new Set(completedNodeIds);
+  const isDark = palette.mode === "night";
 
   const baseCycle: Array<{
     icon: AppIconName;
@@ -80,7 +82,7 @@ export function LearningPath({
     subtitle: string;
     kind: PathExerciseKind;
   }> = [
-    { icon: "book", title: "Leitura & Descoberta", subtitle: "Explore novas palavras nos cards", kind: "track" },
+    { icon: "book", title: "Leitura e Descoberta", subtitle: "Explore novas palavras nos cards", kind: "track" },
     { icon: "headphones", title: "Escuta Ativa", subtitle: "Reconheça a palavra pela pronúncia", kind: "listening" },
     { icon: "shuffle", title: "Jogo de Sinônimos", subtitle: "Associe significados com precisão", kind: "synonyms" },
     { icon: "lightbulb", title: "Substitua o Genérico", subtitle: "Eleve o tom de frases do dia a dia", kind: "upgrade" },
@@ -88,31 +90,21 @@ export function LearningPath({
     { icon: "scale", title: "Radar de Confusão", subtitle: "Compare pares próximos lado a lado", kind: "radar" },
   ];
 
-  // Só libera próxima unidade conforme unidades anteriores vão sendo concluídas (ou ao rolar)
   const completedUnitsCount = Math.floor(completedNodeIds.length / baseCycle.length);
   const totalUnits = 2 + completedUnitsCount + extraUnits;
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulseAnim, { toValue: 1.09, duration: 900, useNativeDriver: true }),
-        Animated.timing(pulseAnim, { toValue: 1, duration: 900, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [pulseAnim]);
-
   const units: Array<{
     unitIndex: number;
-    theme: (typeof UNIT_PALETTES)[number];
+    title: string;
+    accent: string;
     nodes: PathNodeAction[];
   }> = [];
 
   for (let u = 0; u < totalUnits; u++) {
-    const theme = UNIT_PALETTES[u % UNIT_PALETTES.length]!;
+    const cfg = CHAPTER_CONFIG[u % CHAPTER_CONFIG.length]!;
     const unitLabel =
-      u < UNIT_PALETTES.length ? theme.title : `Unidade ${u + 1} • Prática Contínua`;
+      u < CHAPTER_CONFIG.length ? cfg.title : `Capítulo ${u + 1} • Prática Contínua`;
+    const chapterAccent = getThemeTint(cfg.themeId, isDark);
     const unitNodes: PathNodeAction[] = baseCycle.map((step, idx) => {
       const nodeId = `u${u}-n${idx}`;
       const isQuizSlot = u > 0 && idx === 5 && dueReviewsCount > 0;
@@ -128,7 +120,8 @@ export function LearningPath({
     });
     units.push({
       unitIndex: u,
-      theme: { ...theme, title: unitLabel },
+      title: unitLabel,
+      accent: chapterAccent,
       nodes: unitNodes,
     });
   }
@@ -150,9 +143,11 @@ export function LearningPath({
           }
         }}
       >
-        <Text style={[styles.eyebrow, { color: palette.accent }]}>TRILHA DE APRENDIZADO</Text>
+        <Text style={[styles.sectionHeading, { color: palette.text, fontFamily: typography.serif }]}>
+          Cadernos de estudo
+        </Text>
         <Text style={[styles.lead, { color: palette.muted }]}>
-          Conclua cada lição passo a passo para avançar pelas unidades.
+          Avance lição por lição para consolidar seu repertório lexical.
         </Text>
 
         {units.map((unit) => {
@@ -160,24 +155,37 @@ export function LearningPath({
           const svgWidth = 260;
           const centerX = svgWidth / 2;
           const svgHeight = unit.nodes.length * rowHeight;
+          const doneCount = unit.nodes.filter((n) => n.completed).length;
 
           return (
             <View key={unit.unitIndex} style={{ gap: 12, marginTop: 6 }}>
               <View
                 style={[
                   styles.unitBanner,
-                  { backgroundColor: unit.theme.bg, borderColor: unit.theme.border },
+                  {
+                    backgroundColor: palette.surface,
+                    borderColor: palette.border,
+                    borderLeftColor: unit.accent,
+                    borderLeftWidth: 4,
+                    borderRadius: palette.cardRadius,
+                  },
                 ]}
               >
-                <UnitBannerArtwork accent={unit.theme.accent} variant={unit.unitIndex} />
-                <Text style={[styles.unitTitle, { color: "#EFEDE8" }]}>{unit.theme.title}</Text>
-                <Text style={{ color: unit.theme.accent, fontSize: 11, fontWeight: "700" }}>
-                  {unit.nodes.filter((n) => n.completed).length}/{unit.nodes.length} lições
+                <ChapterBannerArtwork accent={unit.accent} variant={unit.unitIndex} />
+                <Text style={[styles.unitTitle, { color: palette.text, fontFamily: typography.serif }]}>
+                  {unit.title}
+                </Text>
+                <Text
+                  style={[
+                    { color: unit.accent, fontSize: 12, fontWeight: "700" },
+                    typography.tabularNums,
+                  ]}
+                >
+                  {doneCount}/{unit.nodes.length} lições concluídas
                 </Text>
               </View>
 
               <View style={{ alignSelf: "center", width: svgWidth, height: svgHeight, position: "relative" }}>
-                {/* Fio contínuo interligando os nós em curva Bezier */}
                 <Svg width={svgWidth} height={svgHeight} style={StyleSheet.absoluteFill}>
                   {unit.nodes.map((_, i) => {
                     if (i === unit.nodes.length - 1) return null;
@@ -190,8 +198,8 @@ export function LearningPath({
                       <Path
                         key={`edge-${i}`}
                         d={`M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`}
-                        stroke={unit.nodes[i]!.completed ? unit.theme.accent : palette.border}
-                        strokeWidth={4}
+                        stroke={unit.nodes[i]!.completed ? unit.accent : palette.border}
+                        strokeWidth={3.5}
                         strokeDasharray={unit.nodes[i]!.completed ? undefined : "6,6"}
                         fill="none"
                         strokeLinecap="round"
@@ -208,12 +216,9 @@ export function LearningPath({
                   const isUnlocked = node.completed || isFirstPending;
 
                   return (
-                    <Animated.View
+                    <View
                       key={node.id}
-                      style={[
-                        { position: "absolute", left: x, top: y, opacity: isUnlocked ? 1 : 0.48 },
-                        isFirstPending ? { transform: [{ scale: pulseAnim }] } : undefined,
-                      ]}
+                      style={{ position: "absolute", left: x, top: y, opacity: isUnlocked ? 1 : 0.48 }}
                     >
                       <Pressable
                         accessibilityRole="button"
@@ -222,14 +227,16 @@ export function LearningPath({
                         style={[
                           styles.circleBtn,
                           {
-                            backgroundColor: node.completed ? unit.theme.accent : palette.surface,
+                            backgroundColor: node.completed
+                              ? unit.accent
+                              : isFirstPending
+                                ? palette.surfaceAlt
+                                : palette.surface,
                             borderColor: isSelected
                               ? palette.gold
-                              : isFirstPending
-                                ? unit.theme.accent
-                                : node.completed
-                                  ? unit.theme.accent
-                                  : palette.border,
+                              : isFirstPending || node.completed
+                                ? unit.accent
+                                : palette.border,
                           },
                         ]}
                         onPress={() => {
@@ -242,14 +249,14 @@ export function LearningPath({
                           size={24}
                           color={
                             node.completed
-                              ? "#0F1216"
+                              ? palette.accentInk
                               : isUnlocked
-                                ? unit.theme.accent
+                                ? unit.accent
                                 : palette.muted
                           }
                         />
                       </Pressable>
-                    </Animated.View>
+                    </View>
                   );
                 })}
               </View>
@@ -267,6 +274,7 @@ export function LearningPath({
               {
                 backgroundColor: palette.surface,
                 borderColor: selectedUnlocked ? palette.accent : palette.border,
+                borderRadius: palette.cardRadius,
               },
             ]}
           >
@@ -284,16 +292,17 @@ export function LearningPath({
                 </Text>
                 <Text style={{ color: palette.muted, fontSize: 12 }}>
                   {selectedUnlocked
-                    ? `${selectedNode.subtitle} • 4 etapas`
+                    ? `${selectedNode.subtitle} · 4 etapas`
                     : "Conclua a lição anterior para desbloquear"}
                 </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Fechar detalhes da atividade"
+                style={styles.closeBtn}
                 onPress={() => setSelectedNode(null)}
               >
-                <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "700" }}>✕</Text>
+                <AppIcon name="close" size={18} color={palette.muted} />
               </Pressable>
             </View>
 
@@ -304,6 +313,7 @@ export function LearningPath({
                 styles.startBtn,
                 {
                   backgroundColor: selectedUnlocked ? palette.accent : palette.surfaceAlt,
+                  borderRadius: palette.innerRadius,
                   opacity: selectedUnlocked ? 1 : 0.7,
                 },
               ]}
@@ -323,8 +333,8 @@ export function LearningPath({
               >
                 {selectedUnlocked
                   ? selectedNode.completed
-                    ? "Praticar novamente →"
-                    : "Começar lição →"
+                    ? "Praticar novamente"
+                    : "Começar lição"
                   : "Lição bloqueada"}
               </Text>
             </Pressable>
@@ -337,44 +347,42 @@ export function LearningPath({
 
 const styles = StyleSheet.create({
   container: { padding: 18, gap: 8, paddingBottom: 110 },
-  eyebrow: { fontSize: 12, fontWeight: "700", letterSpacing: 1.2 },
+  sectionHeading: { fontSize: 22, fontWeight: "700" },
   lead: { fontSize: 13, marginBottom: 6 },
   unitBanner: {
     width: "100%",
-    borderWidth: 1.5,
-    borderRadius: 16,
+    borderWidth: 1,
     paddingHorizontal: 16,
     paddingVertical: 14,
     overflow: "hidden",
-    gap: 2,
+    gap: 4,
   },
   bannerArt: { position: "absolute", right: 0, bottom: 0 },
-  unitTitle: { fontSize: 14, fontWeight: "800", letterSpacing: 0.3 },
+  unitTitle: { fontSize: 16, fontWeight: "700" },
   circleBtn: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    borderWidth: 2.5,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOpacity: 0.16,
+    shadowOpacity: 0.08,
     shadowRadius: 8,
-    elevation: 4,
+    elevation: 3,
   },
   popoverCard: {
     position: "absolute",
     left: 16,
     right: 16,
     bottom: 14,
-    borderWidth: 1.5,
-    borderRadius: 18,
-    padding: 14,
+    borderWidth: 1,
+    padding: 16,
     gap: 12,
     shadowColor: "#000",
-    shadowOpacity: 0.24,
+    shadowOpacity: 0.16,
     shadowRadius: 14,
-    elevation: 8,
+    elevation: 6,
   },
   miniCircle: {
     width: 38,
@@ -383,9 +391,15 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  closeBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   startBtn: {
-    borderRadius: 12,
-    paddingVertical: 11,
+    minHeight: 44,
+    justifyContent: "center",
     alignItems: "center",
   },
 });

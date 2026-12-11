@@ -26,7 +26,13 @@ export type AppIconName =
   | "briefcase"
   | "cpu"
   | "heart"
-  | "coffee";
+  | "coffee"
+  | "close"
+  | "chevronDown"
+  | "chevronUp"
+  | "collection"
+  | "duel"
+  | "filter";
 
 interface IconProps {
   name: AppIconName;
@@ -320,12 +326,66 @@ export function AppIcon({ name, size = 20, color, filled = false }: IconProps) {
           <Path d="M4 10h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5v-5ZM16 11h2a2 2 0 0 1 0 4h-2M8 5v2M12 5v2" stroke={color} strokeWidth={1.8} strokeLinecap="round" />
         </Svg>
       );
+    case "close":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M6 6l12 12M18 6L6 18" stroke={color} strokeWidth={2} strokeLinecap="round" />
+        </Svg>
+      );
+    case "chevronDown":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M6 9l6 6 6-6" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "chevronUp":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path d="M6 15l6-6 6 6" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+        </Svg>
+      );
+    case "collection":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"
+            stroke={color}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+          />
+        </Svg>
+      );
+    case "duel":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M5 19l6-6M19 19l-6-6M7 4l10 10M17 4L7 14"
+            stroke={color}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
+    case "filter":
+      return (
+        <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+          <Path
+            d="M4 6h16M7 12h10M10 18h4"
+            stroke={color}
+            strokeWidth={1.8}
+            strokeLinecap="round"
+          />
+        </Svg>
+      );
   }
 }
 
 export type MascotMood = "celebrate" | "combo" | "encourage" | "curious";
 
-export function MascotLikeSvg({
+/**
+ * Selo Ex-Libris Editorial minimalista (carimbo tipográfico do Vocabulando).
+ */
+export function ExLibrisSealSvg({
   accent,
   gold,
   mood = "celebrate",
@@ -336,51 +396,56 @@ export function MascotLikeSvg({
 }) {
   return (
     <Svg width={68} height={68} viewBox="0 0 68 68" fill="none">
-      {/* Corpo arredondado estilo coruja/sábio editorial */}
-      <Path
-        d="M16 26C16 17 23 11 32 11C41 11 48 17 48 26V44C48 51 42 56 32 56C22 56 16 51 16 44V26Z"
+      {/* Moldura octogonal/editorial do selo Ex-Libris */}
+      <Rect
+        x={10}
+        y={8}
+        width={48}
+        height={52}
+        rx={12}
         fill={accent}
-        fillOpacity={0.22}
+        fillOpacity={0.1}
         stroke={accent}
-        strokeWidth={2.2}
-      />
-      {/* Orelhas/páginas no topo */}
-      <Path d="M18 19L13 11L23 15M46 19L51 11L41 15" stroke={accent} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-      {/* Peito claro */}
-      <Path d="M22 40C25 36 39 36 42 40V47C39 51 25 51 22 47V40Z" fill={accent} fillOpacity={0.14} />
-      {/* Olhos */}
-      <Circle cx={25} cy={27} r={5} fill="#FFFFFF" stroke={accent} strokeWidth={1.6} />
-      <Circle cx={39} cy={27} r={5} fill="#FFFFFF" stroke={accent} strokeWidth={1.6} />
-      {mood === "combo" ? (
-        <>
-          <Circle cx={25} cy={27} r={2.3} fill={gold} />
-          <Circle cx={39} cy={27} r={2.3} fill={gold} />
-          <Path d="M28 33L32 36L36 33" stroke={gold} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-          <Path d="M32 3L33.6 6.8L37.6 7.3L34.7 10L35.4 14L32 12L28.6 14L29.3 10L26.4 7.3L30.4 6.8L32 3Z" fill={gold} />
-        </>
-      ) : mood === "encourage" ? (
-        <>
-          <Circle cx={25} cy={27} r={2.1} fill={accent} />
-          <Path d="M36 27C37.5 25.5 40.5 25.5 42 27" stroke={accent} strokeWidth={2} strokeLinecap="round" />
-          <Path d="M29 33L32 35L35 33" stroke={gold} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      ) : (
-        <>
-          <Circle cx={25.5} cy={27} r={2.2} fill={accent} />
-          <Circle cx={39.5} cy={27} r={2.2} fill={accent} />
-          <Path d="M29 33L32 36L35 33" stroke={gold} strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      )}
-      {/* Asa dando joinha */}
-      <Path
-        d="M50 36H55C56.7 36 58 37.3 58 39V44C58 45.7 56.7 47 55 47H50V36ZM50 36L52.2 29.2C52.6 28 54.2 27.8 55 28.8C55.6 29.6 55.5 30.8 55 32L54 36"
-        fill={gold}
-        fillOpacity={0.32}
-        stroke={gold}
         strokeWidth={2}
+      />
+      <Rect
+        x={15}
+        y={13}
+        width={38}
+        height={42}
+        rx={8}
+        stroke={accent}
+        strokeOpacity={0.35}
+        strokeWidth={1}
+      />
+      {/* Fio superior do livro aberto */}
+      <Path
+        d="M21 25C25.5 23.5 30 24.5 34 27C38 24.5 42.5 23.5 47 25"
+        stroke={accent}
+        strokeWidth={1.8}
+        strokeLinecap="round"
+      />
+      {/* Monograma V caligráfico central */}
+      <Path
+        d="M25 30L34 46L43 30"
+        stroke={accent}
+        strokeWidth={3}
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      {/* Marca de estado editorial */}
+      {mood === "combo" ? (
+        <>
+          <Circle cx={45} cy={22} r={3.5} fill={gold} />
+          <Path d="M34 17V21" stroke={gold} strokeWidth={2} strokeLinecap="round" />
+        </>
+      ) : mood === "encourage" ? (
+        <Path d="M29 50H39" stroke={gold} strokeWidth={2} strokeLinecap="round" />
+      ) : (
+        <Circle cx={44} cy={23} r={2.8} fill={gold} />
+      )}
     </Svg>
   );
 }
+
+export const MascotLikeSvg = ExLibrisSealSvg;

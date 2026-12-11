@@ -3,6 +3,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import * as Speech from "expo-speech";
 import type { MobileWordEntry } from "../data/mobileLexicon";
 import type { VocabPalette } from "../theme/palettes";
+import { typography } from "../theme/typography";
 import { speakPtBr } from "../utils/speechPtBr";
 import { AppIcon } from "./AppIcon";
 
@@ -16,7 +17,7 @@ interface Props {
 export function CommuteAudioModal({ visible, words, palette, onClose }: Props) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [rate, setRate] = useState<0.85 | 1.0>(0.9 as 0.85);
+  const [rate, setRate] = useState<0.85 | 1.0>(1.0);
 
   const current = words[index % Math.max(1, words.length)];
 
@@ -58,12 +59,14 @@ export function CommuteAudioModal({ visible, words, palette, onClose }: Props) {
             </View>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="Fechar Modo Trajeto"
+              style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
               onPress={() => {
                 void Speech.stop();
                 onClose();
               }}
             >
-              <Text style={{ color: palette.muted, fontSize: 13, fontWeight: "700" }}>Fechar</Text>
+              <AppIcon name="close" size={18} color={palette.muted} />
             </Pressable>
           </View>
 
@@ -72,7 +75,7 @@ export function CommuteAudioModal({ visible, words, palette, onClose }: Props) {
               <Text style={{ color: palette.accent, fontSize: 11, fontWeight: "700" }}>
                 {current.themeLabel ?? current.categoryLabel}
               </Text>
-              <Text style={{ color: palette.text, fontSize: 26, fontWeight: "800" }}>
+              <Text style={{ color: palette.text, fontSize: 26, fontWeight: "700", fontFamily: typography.serif }}>
                 {current.word}
               </Text>
               <Text style={{ color: palette.muted, fontSize: 14 }}>{current.definition}</Text>
@@ -87,7 +90,7 @@ export function CommuteAudioModal({ visible, words, palette, onClose }: Props) {
               style={[styles.secBtn, { backgroundColor: palette.surfaceAlt, borderColor: palette.border }]}
               onPress={() => setRate((r) => (r === 1.0 ? 0.85 : 1.0))}
             >
-              <Text style={{ color: palette.text, fontWeight: "700" }}>{rate}x</Text>
+              <Text style={[{ color: palette.text, fontWeight: "700" }, typography.tabularNums]}>{rate}x</Text>
             </Pressable>
             <Pressable
               style={[styles.playBtn, { backgroundColor: palette.accent }]}
