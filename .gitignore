@@ -17,3 +17,6 @@ coverage/
 *.keystore
 *.jks
 keystore.properties
+
+# Goal Mode run artifacts (Rule 3.13)
+.goal/
